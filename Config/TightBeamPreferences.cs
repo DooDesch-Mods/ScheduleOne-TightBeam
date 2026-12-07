@@ -1,3 +1,4 @@
+using DooDesch.Localization;
 using MelonLoader;
 using UnityEngine;
 
@@ -93,47 +94,47 @@ namespace TightBeam.Config
         {
             _cat = MelonPreferences.CreateCategory("TightBeam");
 
-            _enabled = _cat.CreateEntry("Enabled", true, description: "Master switch for the whole mod.");
+            _enabled = _cat.CreateEntry("Enabled", true, description: L10n.T("Master switch for the whole mod."));
             _focusModifierKey = _cat.CreateEntry("FocusModifierKey", "LeftAlt",
-                description: "Hold this key and scroll the mouse wheel to adjust FOCUS (Pegel): wide near flood <-> narrow far throw.");
-            _defaultIntensity = _cat.CreateEntry("DefaultIntensity", 7f, description: "Base beam brightness the flashlight rests at (clamped to Min/Max). Not player-adjustable in-game; mods can drive it via the API.");
-            _minIntensity = _cat.CreateEntry("MinIntensity", 1f, description: "Hard floor for brightness (also clamps mod/API overrides).");
-            _maxIntensity = _cat.CreateEntry("MaxIntensity", 20f, description: "Hard ceiling for brightness (also clamps mod/API overrides, so nothing can blind the screen).");
+                description: L10n.T("Hold this key and scroll the mouse wheel to adjust FOCUS (Pegel): wide near flood <-> narrow far throw."));
+            _defaultIntensity = _cat.CreateEntry("DefaultIntensity", 7f, description: L10n.T("Base beam brightness the flashlight rests at (clamped to Min/Max). Not player-adjustable in-game; mods can drive it via the API."));
+            _minIntensity = _cat.CreateEntry("MinIntensity", 1f, description: L10n.T("Hard floor for brightness (also clamps mod/API overrides)."));
+            _maxIntensity = _cat.CreateEntry("MaxIntensity", 20f, description: L10n.T("Hard ceiling for brightness (also clamps mod/API overrides, so nothing can blind the screen)."));
             _defaultFocus = _cat.CreateEntry("DefaultFocus", 0.5f,
-                description: "Starting focus/Pegel 0..1. 1 = wide short-range flood, 0 = narrow long-range throw, 0.5 = a balanced ~mid beam.");
-            _focusSensitivity = _cat.CreateEntry("FocusSensitivity", 0.08f, description: "Focus change per notch at SLOW/precise scroll speed (the fine-adjustment floor step).");
-            _focusEaseTau = _cat.CreateEntry("FocusEaseTau", 0.05f, description: "Seconds for the displayed beam to ease toward the target focus after a scroll (settle ~4x this). 0.02 = near-instant/steppy, 0.15 = very smooth.");
-            _focusMaxStep = _cat.CreateEntry("FocusMaxStep", 0.35f, description: "Largest per-notch focus step from a fast (but not flick-threshold) scroll.");
-            _focusVelocityGamma = _cat.CreateEntry("FocusVelocityGamma", 2.0f, description: "Curve exponent shaping how step size ramps up with scroll speed (higher = more ease-in, slow stays fine longer).");
-            _focusVelocityRefRate = _cat.CreateEntry("FocusVelocityRefRate", 5f, description: "Scroll rate (units/sec) at/below which focus changes by plain FocusSensitivity per notch (slow single ticks read ~2-4).");
-            _focusFlickRateMultiplier = _cat.CreateEntry("FocusFlickRateMultiplier", 2.0f, description: "Flick threshold = FocusVelocityRefRate * this (default 5*2=10); crossing it races focus to the nearest extreme. Fast flicks read ~27+.");
-            _focusVelAttackTau = _cat.CreateEntry("FocusVelAttackTau", 0.05f, description: "How quickly the scroll-speed estimate reacts to a new, faster scroll.");
-            _focusVelDecayTau = _cat.CreateEntry("FocusVelDecayTau", 0.15f, description: "How quickly the scroll-speed estimate cools down once scrolling pauses/stops.");
-            _invertFocusScroll = _cat.CreateEntry("InvertFocusScroll", false, description: "Flip which scroll direction widens the beam.");
-            _rangeWide = _cat.CreateEntry("RangeWide", 8f, description: "Beam range (m) at full WIDE focus - a short near flood.");
-            _rangeNarrow = _cat.CreateEntry("RangeNarrow", 34f, description: "Beam range (m) at full NARROW focus - a long far throw.");
-            _angleWide = _cat.CreateEntry("AngleWide", 66f, description: "Cone angle (deg) at full WIDE focus.");
-            _angleNarrow = _cat.CreateEntry("AngleNarrow", 16f, description: "Cone angle (deg) at full NARROW focus.");
-            _colorHex = _cat.CreateEntry("ColorHex", "#E6F2FF", description: "Beam colour (hex). Cool white by default so it reads against warm/sickly environments.");
-            _castShadows = _cat.CreateEntry("CastShadows", true, description: "Cast soft shadows so the beam is blocked by walls (turn off on low-end machines).");
+                description: L10n.T("Starting focus/Pegel 0..1. 1 = wide short-range flood, 0 = narrow long-range throw, 0.5 = a balanced ~mid beam."));
+            _focusSensitivity = _cat.CreateEntry("FocusSensitivity", 0.08f, description: L10n.T("Focus change per notch at SLOW/precise scroll speed (the fine-adjustment floor step)."));
+            _focusEaseTau = _cat.CreateEntry("FocusEaseTau", 0.05f, description: L10n.T("Seconds for the displayed beam to ease toward the target focus after a scroll (settle ~4x this). 0.02 = near-instant/steppy, 0.15 = very smooth."));
+            _focusMaxStep = _cat.CreateEntry("FocusMaxStep", 0.35f, description: L10n.T("Largest per-notch focus step from a fast (but not flick-threshold) scroll."));
+            _focusVelocityGamma = _cat.CreateEntry("FocusVelocityGamma", 2.0f, description: L10n.T("Curve exponent shaping how step size ramps up with scroll speed (higher = more ease-in, slow stays fine longer)."));
+            _focusVelocityRefRate = _cat.CreateEntry("FocusVelocityRefRate", 5f, description: L10n.T("Scroll rate (units/sec) at/below which focus changes by plain FocusSensitivity per notch (slow single ticks read ~2-4)."));
+            _focusFlickRateMultiplier = _cat.CreateEntry("FocusFlickRateMultiplier", 2.0f, description: L10n.T("Flick threshold = FocusVelocityRefRate * this (default 5*2=10); crossing it races focus to the nearest extreme. Fast flicks read ~27+."));
+            _focusVelAttackTau = _cat.CreateEntry("FocusVelAttackTau", 0.05f, description: L10n.T("How quickly the scroll-speed estimate reacts to a new, faster scroll."));
+            _focusVelDecayTau = _cat.CreateEntry("FocusVelDecayTau", 0.15f, description: L10n.T("How quickly the scroll-speed estimate cools down once scrolling pauses/stops."));
+            _invertFocusScroll = _cat.CreateEntry("InvertFocusScroll", false, description: L10n.T("Flip which scroll direction widens the beam."));
+            _rangeWide = _cat.CreateEntry("RangeWide", 8f, description: L10n.T("Beam range (m) at full WIDE focus - a short near flood."));
+            _rangeNarrow = _cat.CreateEntry("RangeNarrow", 34f, description: L10n.T("Beam range (m) at full NARROW focus - a long far throw."));
+            _angleWide = _cat.CreateEntry("AngleWide", 66f, description: L10n.T("Cone angle (deg) at full WIDE focus."));
+            _angleNarrow = _cat.CreateEntry("AngleNarrow", 16f, description: L10n.T("Cone angle (deg) at full NARROW focus."));
+            _colorHex = _cat.CreateEntry("ColorHex", "#E6F2FF", description: L10n.T("Beam colour (hex). Cool white by default so it reads against warm/sickly environments."));
+            _castShadows = _cat.CreateEntry("CastShadows", true, description: L10n.T("Cast soft shadows so the beam is blocked by walls (turn off on low-end machines)."));
 
             _remoteBeams = _cat.CreateEntry("RemoteBeams", true,
-                description: "In co-op, show other players' flashlights as proper TightBeam cones instead of the game's small point light.");
+                description: L10n.T("In co-op, show other players' flashlights as proper TightBeam cones instead of the game's small point light."));
             _maxRemoteBeams = _cat.CreateEntry("MaxRemoteBeams", 4,
-                description: "Most other players' beams drawn at once (nearest first). 0 turns remote beams off.");
+                description: L10n.T("Most other players' beams drawn at once (nearest first). 0 turns remote beams off."));
             _remoteBeamMaxDistance = _cat.CreateEntry("RemoteBeamMaxDistance", 70f,
-                description: "Metres beyond which another player's beam is not drawn.");
+                description: L10n.T("Metres beyond which another player's beam is not drawn."));
             _remoteShadowNearest = _cat.CreateEntry("RemoteShadowNearest", 0,
-                description: "How many of the nearest remote beams may cast shadows. 0 = none, which keeps a full lobby smooth.");
+                description: L10n.T("How many of the nearest remote beams may cast shadows. 0 = none, which keeps a full lobby smooth."));
             _remoteSmoothingTau = _cat.CreateEntry("RemoteSmoothingTau", 0.08f,
-                description: "Smoothing on another player's beam aim. The game replicates their camera about 10x/sec, so without this the cone steps visibly.");
+                description: L10n.T("Smoothing on another player's beam aim. The game replicates their camera about 10x/sec, so without this the cone steps visibly."));
             _suppressRemoteVanillaLights = _cat.CreateEntry("SuppressRemoteVanillaLights", true,
-                description: "Turn off another player's vanilla flashlight lights while their TightBeam cone is shown, so you never see both at once.");
+                description: L10n.T("Turn off another player's vanilla flashlight lights while their TightBeam cone is shown, so you never see both at once."));
             _remoteBeamsForUnmoddedPlayers = _cat.CreateEntry("RemoteBeamsForUnmoddedPlayers", true,
-                description: "Also draw a cone for players who do not have TightBeam, using your own default settings. Turn off to leave their vanilla flashlight alone.");
+                description: L10n.T("Also draw a cone for players who do not have TightBeam, using your own default settings. Turn off to leave their vanilla flashlight alone."));
 
             _syncMyBeam = _cat.CreateEntry("SyncMyBeam", true,
-                description: "Share your beam's shape, colour and effects with the other players, so they see your flashlight the way you do.");
+                description: L10n.T("Share your beam's shape, colour and effects with the other players, so they see your flashlight the way you do."));
         }
 
         private static KeyCode ParseKey(string s, KeyCode fallback)
