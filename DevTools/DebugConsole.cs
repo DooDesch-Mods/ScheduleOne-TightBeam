@@ -25,6 +25,7 @@ namespace TightBeam.DevTools
             new[] { "tbon", "switch the game flashlight on", "tbon" },
             new[] { "tboff", "switch the game flashlight off", "tboff" },
             new[] { "tbfocus", "set the focus target, 0 = narrow throw, 1 = wide flood", "tbfocus 0.2" },
+            new[] { "tbscroll", "feed simulated wheel notches into the focus scroll logic and log the focus target before and after: one [delta fps], burst [notches perSecond], held [seconds perSecond], flick, clamp", "tbscroll one 120 60" },
             new[] { "tbvanilla", "1 = hide the beam and show the game's own flashlight light, 0 = back to TightBeam", "tbvanilla 1" },
             new[] { "tbflashprobe", "toggle the flashlight N times and count frames where the game's own flashlight light is lit", "tbflashprobe 10" },
             new[] { "tbfx","run an effect: blink [times interval], flicker [strength seconds hz], pulse [amp period seconds], stop", "tbfx flicker 0.6 3 12" },
@@ -88,6 +89,9 @@ namespace TightBeam.DevTools
                     c.SetFocus(f);
                     Core.Log.Msg($"[Debug] tbfocus: target {Mathf.Clamp01(f):0.00}");
                     break;
+                case "tbscroll":
+                    ScrollSim(c, parts);
+                    break;
                 case "tbvanilla":
                     c.DebugShowVanilla = parts.Length < 2 || parts[1] != "0";
                     Core.Log.Msg($"[Debug] tbvanilla: {(c.DebugShowVanilla ? "showing the vanilla flashlight light" : "showing the TightBeam cone")}, flashlight {(c.IsOn ? "on" : "off")}");
@@ -100,6 +104,72 @@ namespace TightBeam.DevTools
                     break;
             }
             return true;
+        }
+
+        // Runs the real UpdateFocusScroll with synthetic frames: notches (sign +1 = focus up) arrive at the given rate
+        // while the frame time is 1/fps, so the frame-time dependence of the step logic is exercised without a mouse.
+        // The player's focus target is restored afterwards.
+        private static void ScrollSim(FlashlightController c, string[] parts)
+        {
+            string kind = parts.Length > 1 ? parts[1].ToLowerInvariant() : "";
+            float A(int i, float d) => parts.Length > i && TryFloat(parts[i], out float v) ? v : d;
+            float saved = c.FocusTarget;
+            float sens = TightBeamPreferences.FocusSensitivity;
+            try
+            {
+                c.SetFocus(0.2f);
+                c.ResetFocusScrollVelocity();
+                float before = c.FocusTarget;
+                int notches;
+                switch (kind)
+                {
+                    case "one":
+                        // A single notch of the given raw delta at the given frame rate, then 30 idle frames.
+                        SimNotches(c, 1, 1f, A(3, 60f), A(2, 1f));
+                        break;
+                    case "burst":
+                        notches = (int)A(2, 6f);
+                        SimNotches(c, notches, A(3, 6f), 60f, 1f);
+                        break;
+                    case "held":
+                        notches = Mathf.Max(1, Mathf.RoundToInt(A(2, 2f) * A(3, 8f)));
+                        SimNotches(c, notches, A(3, 8f), 60f, 1f);
+                        break;
+                    case "flick":
+                        SimNotches(c, 12, 40f, 60f, 1f);
+                        break;
+                    case "clamp":
+                        c.SetFocus(0.99f);
+                        before = c.FocusTarget;
+                        SimNotches(c, 3, 6f, 60f, 1f);
+                        break;
+                    default:
+                        Core.Log.Warning("[Debug] tbscroll one [delta fps] | burst [notches perSecond] | held [seconds perSecond] | flick | clamp");
+                        return;
+                }
+                float after = c.FocusTarget;
+                Core.Log.Msg($"[Debug] tbscroll {kind}: before={before:0.000} after={after:0.000} change={after - before:0.000} sensitivity={sens:0.000}");
+            }
+            finally
+            {
+                c.SetFocus(saved);
+                c.ResetFocusScrollVelocity();
+            }
+        }
+
+        private static void SimNotches(FlashlightController c, int notches, float notchesPerSecond, float fps, float delta)
+        {
+            float dt = 1f / fps;
+            float nextNotch = 0f, clock = 0f;
+            int fired = 0;
+            while (fired < notches)
+            {
+                bool fire = clock >= nextNotch - 1e-6f;
+                c.UpdateFocusScroll(fire ? delta : 0f, dt);
+                if (fire) { fired++; nextNotch += 1f / notchesPerSecond; }
+                clock += dt;
+            }
+            for (int i = 0; i < 30; i++) c.UpdateFocusScroll(0f, dt);
         }
 
         private static void Fx(FlashlightController c, string[] parts)
