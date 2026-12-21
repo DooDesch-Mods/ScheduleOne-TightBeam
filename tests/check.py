@@ -113,6 +113,34 @@ def main():
     except (KeyError, ValueError) as e:
         r.check("focus values readable", False, "%s: narrow=%s wide=%s" % (e, narrow, wide))
 
+    # Focus scroll step logic, driven with synthetic notches through the real UpdateFocusScroll (tbscroll).
+    def scroll(args):
+        out = r.cmd("tbscroll " + args, wait=0.6)
+        line = next((l for l in out if "[Debug] tbscroll" in l and "before=" in l), None)
+        if not line:
+            return None, next((l for l in out if "tbscroll" in l), "no tbscroll line")
+        vals = {k: float(v) for k, v in re.findall(r"(\w+)=(-?[0-9.]+)", line)}
+        return vals, line.split("tbscroll", 1)[1].strip()
+
+    for delta in ("1", "120"):
+        for fps in ("30", "60", "144", "240"):
+            v, d = scroll("one %s %s" % (delta, fps))
+            r.check("one notch (delta %s, %s fps) moves focus by exactly one step" % (delta, fps),
+                    v is not None and abs(v["change"] - v["sensitivity"]) < 0.002, d)
+    v, d = scroll("one -1 60")
+    r.check("one notch down moves focus down by one step",
+            v is not None and abs(v["change"] + v["sensitivity"]) < 0.002, d)
+    v, d = scroll("burst 5 3")
+    r.check("slow notches add up one step each",
+            v is not None and abs(v["change"] - 5 * v["sensitivity"]) < 0.005, d)
+    v, d = scroll("held 1 6")
+    r.check("held scrolling stays smooth (no jump to the extreme)",
+            v is not None and 0.2 < v["change"] < 0.7 and v["after"] < 0.99, d)
+    v, d = scroll("flick")
+    r.check("a real flick still snaps to the extreme", v is not None and v["after"] >= 0.999, d)
+    v, d = scroll("clamp")
+    r.check("focus clamps at the maximum", v is not None and 0.999 <= v["after"] <= 1.0, d)
+
     for fx in ("blink", "flicker", "pulse", "stop"):
         out = r.cmd("tbfx " + fx, wait=1.0)
         r.check("tbfx %s starts" % fx, any("[Debug] tbfx %s: started" % fx in l for l in out),

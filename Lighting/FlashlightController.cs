@@ -25,7 +25,12 @@ namespace TightBeam.Lighting
         private bool _isOn;
         private float _focus;        // DISPLAYED focus that drives the light (eased toward _focusTarget each frame)
         private float _focusTarget;  // where the player wants it (moves instantly on scroll)
-        private float _scrollVelEma;  // smoothed scroll speed estimate for the velocity-sensitive step
+        private float _scrollVelEma;  // smoothed scroll speed estimate (notches per second) for the velocity-sensitive step
+        private float _scrollClock;   // modifier-held time, advanced by the frame time of each scroll update
+        private float _lastNotchTime = -1f; // _scrollClock of the previous notch, -1 = none in this gesture
+        private int _gestureNotches;  // notches in the current gesture; a pause over GestureGapSeconds ends it
+        private const float GestureGapSeconds = 0.4f;
+        private const int FlickMinNotches = 4;
         private float _intensity;
         private Color _color = Color.white;
         private float? _manualRange, _manualAngle; // API SetRange/SetSpotAngle pins; cleared when the player scrolls focus
@@ -66,7 +71,7 @@ namespace TightBeam.Lighting
         public void InitFromPrefs()
         {
             _focus = TightBeamPreferences.DefaultFocus;
-            _focusTarget = _focus; _scrollVelEma = 0f;
+            _focusTarget = _focus; ResetFocusScrollVelocity();
             _intensity = TightBeamPreferences.DefaultIntensity;
             _color = TightBeamPreferences.Color;
         }
@@ -236,27 +241,41 @@ namespace TightBeam.Lighting
         public void NudgeFocus(float delta) => MoveFocusTarget(delta);
         public void SetFocus(float value) => SnapFocusTarget(value);
         public float Focus => _focus;
+        /// <summary>Where the player wants focus; the displayed value chases it.</summary>
+        public float FocusTarget => _focusTarget;
         /// <summary>True while the TightBeam cone itself is lit this frame.</summary>
         internal bool BeamLit => _light != null && _light.enabled;
 
-        /// <summary>Per-frame focus scroll input (called every frame while the modifier is held). Slow scrolling = fine
-        /// FocusSensitivity steps; faster scrolling ramps the step up on a super-linear curve; a genuine fast FLICK
-        /// (scroll-speed EMA past the flick threshold) snaps the target straight to the nearest extreme. The displayed
-        /// focus still eases in smoothly via Tick, so a flick "races" the beam to the extreme rather than popping.</summary>
+        /// <summary>Per-frame focus scroll input (called every frame while the modifier is held). Every frame that carries
+        /// scroll input is ONE notch, whatever the delta's size: the raw value is 1 or 120 per notch depending on the input
+        /// path, so only its sign is used. The scroll speed is the notch rate (notches per second) taken from the time
+        /// between notches. A lone notch has no previous notch to compare with, so it moves focus by exactly
+        /// FocusSensitivity. Faster scrolling ramps the step up on a super-linear curve; a genuine flick (rate past the
+        /// flick threshold for several notches in a row) snaps the target to the nearest extreme. The displayed focus
+        /// still eases in smoothly via Tick.</summary>
         public void UpdateFocusScroll(float scrollDelta, float dt)
         {
+            _scrollClock += dt;
             if (Mathf.Abs(scrollDelta) > 0.0001f)
             {
-                float rate = Mathf.Abs(scrollDelta) / Mathf.Max(dt, 1f / 240f);
-                float kAttack = 1f - Mathf.Exp(-dt / TightBeamPreferences.FocusVelAttackTau);
-                _scrollVelEma = Mathf.Lerp(_scrollVelEma, rate, kAttack);
+                float interval = _scrollClock - _lastNotchTime;
+                bool sameGesture = _lastNotchTime >= 0f && interval <= GestureGapSeconds;
+                _gestureNotches = sameGesture ? _gestureNotches + 1 : 1;
+                if (sameGesture)
+                {
+                    float rate = 1f / Mathf.Max(interval, 1f / 240f);
+                    float kAttack = 1f - Mathf.Exp(-interval / TightBeamPreferences.FocusVelAttackTau);
+                    _scrollVelEma = Mathf.Lerp(_scrollVelEma, rate, kAttack);
+                }
+                else _scrollVelEma = 0f;
+                _lastNotchTime = _scrollClock;
 
                 float refRate = TightBeamPreferences.FocusVelocityRefRate;
                 float flickRate = refRate * TightBeamPreferences.FocusFlickRateMultiplier;
                 float dir = TightBeamPreferences.InvertFocusScroll ? -1f : 1f;
                 float sign = Mathf.Sign(scrollDelta) * dir;
 
-                if (_scrollVelEma >= flickRate)
+                if (_gestureNotches >= FlickMinNotches && _scrollVelEma >= flickRate)
                     SnapFocusTarget(sign > 0f ? 1f : 0f);
                 else
                 {
@@ -277,6 +296,8 @@ namespace TightBeam.Lighting
         public void ResetFocusScrollVelocity()
         {
             _scrollVelEma = 0f;
+            _gestureNotches = 0;
+            _lastNotchTime = -1f;
         }
 
         // ----- base setters (API) ---------------------------------------------------------------------------------
