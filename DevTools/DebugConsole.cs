@@ -25,7 +25,7 @@ namespace TightBeam.DevTools
             new[] { "tbon", "switch the game flashlight on", "tbon" },
             new[] { "tboff", "switch the game flashlight off", "tboff" },
             new[] { "tbfocus", "set the focus target, 0 = narrow throw, 1 = wide flood", "tbfocus 0.2" },
-            new[] { "tbscroll", "feed simulated wheel input into the focus scroll logic and log the focus target before and after: one [delta fps], burst [notches perSecond], held [seconds perSecond], flick, clamp, wheel [framesPerNotch delta fps notchesPerSecond seconds], matrix", "tbscroll wheel 4 0.25 144 12 1" },
+            new[] { "tbscroll", "feed simulated wheel input into the focus scroll logic and log the focus target before and after: one [delta fps], burst [notches perSecond], held [seconds perSecond], flick, clamp, wheel [framesPerNotch delta fps notchesPerSecond seconds], real [notches notchesPerSecond direction fps], afterflick, matrix", "tbscroll real 34 250 1" },
             new[] { "tbwheel", "queue real mouse-wheel events into the game's input system with the focus modifier held, then log what the focus did: [notches perSecond delta framesPerNotch]", "tbwheel 6 12 120 1" },
             new[] { "tbwheellog", "1 = log every frame with wheel input (game, legacy and device values, frame time, focus target), 0 = off", "tbwheellog 1" },
             new[] { "tbvanilla", "1 = hide the beam and show the game's own flashlight light, 0 = back to TightBeam", "tbvanilla 1" },
@@ -158,6 +158,27 @@ namespace TightBeam.DevTools
                     case "matrix":
                         WheelMatrix(c);
                         return;
+                    case "real":
+                    {
+                        // A recorded burst shape: notches at an even rate on 70 fps frames, 120 raw per notch, starting
+                        // at the opposite end so reaching the far end means end to end.
+                        int count = (int)A(2, 20f);
+                        float rate = A(3, 250f), dirSign = A(4, 1f) >= 0f ? 1f : -1f, fps = A(5, 70f);
+                        var w = SimReal(c, count, rate, dirSign, fps, 0.5f);
+                        Core.Log.Msg($"[Debug] tbscroll real: notches={count} rate={rate} dir={dirSign} start={w.Start:0.000} after={w.After:0.000} " +
+                                     $"reachedEnd={(w.TEnd >= 0f ? 1 : 0)} tEnd={w.TEnd:0.000} maxFrameStep={w.MaxStep:0.0000} sensitivity={sens:0.000}");
+                        return;
+                    }
+                    case "afterflick":
+                    {
+                        // A flick up, then one notch down after the burst: the flick state must be gone, so the notch
+                        // moves focus by exactly one step from the top.
+                        SimReal(c, 30, 250f, 1f, 70f, 0.5f);
+                        float top = c.FocusTarget;
+                        SimReal(c, 1, 1f, -1f, 70f, 0.5f, false);
+                        Core.Log.Msg($"[Debug] tbscroll afterflick: before={top:0.000} top={top:0.000} after={c.FocusTarget:0.000} change={c.FocusTarget - top:0.000} sensitivity={sens:0.000}");
+                        return;
+                    }
                     case "clamp":
                         c.SetFocus(0.99f);
                         before = c.FocusTarget;
@@ -192,7 +213,42 @@ namespace TightBeam.DevTools
             for (int i = 0; i < 30; i++) c.UpdateFocusScroll(0f, dt);
         }
 
-        private struct WheelResult { public float After, TEnd, MaxStep; }
+        private struct WheelResult { public float Start, After, TEnd, MaxStep; }
+
+        // Replays one recorded wheel burst: `notches` notches spread evenly at `notchesPerSecond`, grouped per frame
+        // the way the game reports them (120 raw per notch, several notches in one frame at a high rate), followed by
+        // `idleSeconds` without input. With resetFirst the run starts at the end opposite to dirSign (focus 0 when
+        // scrolling up, 1 when scrolling down); without it the current target and flick state are kept. TEnd is the
+        // time the target first reached the far end (-1 = never).
+        private static WheelResult SimReal(FlashlightController c, int notches, float notchesPerSecond, float dirSign, float fps, float idleSeconds, bool resetFirst = true)
+        {
+            fps = Mathf.Max(1f, fps);
+            notchesPerSecond = Mathf.Max(0.01f, notchesPerSecond);
+            float dt = 1f / fps;
+            if (resetFirst)
+            {
+                c.SetFocus(dirSign > 0f ? 0f : 1f);
+                c.ResetFocusScrollVelocity();
+            }
+            var r = new WheelResult { Start = c.FocusTarget, TEnd = -1f };
+            float end = dirSign > 0f ? 1f : 0f;
+            float prev = c.FocusTarget;
+            int emitted = 0;
+            int frames = Mathf.CeilToInt((notches - 1) / notchesPerSecond * fps) + 1 + Mathf.CeilToInt(idleSeconds * fps);
+            for (int f = 0; f < frames; f++)
+            {
+                int due = Mathf.Min(notches, Mathf.FloorToInt(f * dt * notchesPerSecond + 1e-4f) + 1);
+                int now = due - emitted;
+                emitted = due;
+                c.UpdateFocusScroll(now * 120f * dirSign, dt);
+                float t = c.FocusTarget;
+                r.MaxStep = Mathf.Max(r.MaxStep, Mathf.Abs(t - prev));
+                if (r.TEnd < 0f && Mathf.Abs(t - end) < 0.001f) r.TEnd = (f + 1) * dt;
+                prev = t;
+            }
+            r.After = c.FocusTarget;
+            return r;
+        }
 
         // Models a real wheel: notch k starts at frame round(k * fps / notchesPerSecond) and reports the given raw
         // delta on framesPerNotch consecutive frames (high-resolution and smooth wheels split a notch, a held input
@@ -238,13 +294,17 @@ namespace TightBeam.DevTools
             float[] fpsList = { 30f, 60f, 144f, 240f };
             float[] rates = { 8f, 12f, 20f, 30f };
             float sens = TightBeamPreferences.FocusSensitivity;
-            int cases = 0, fails = 0;
+            int cases = 0, fails = 0, skipped = 0;
             float maxStep = 0f, maxAfter = 0f, minAfter = 1f;
             foreach (int fr in framesPerNotch)
             foreach (float d in deltas)
             foreach (float fps in fpsList)
             foreach (float rate in rates)
             {
+                // A shape that reports more than one notch per physical notch (a whole-notch value repeated over
+                // several frames) at these rates is a flick by count, so it is left to the flick checks.
+                float notchesPerNotch = fr * (d >= 20f ? d / 120f : d);
+                if (rate * notchesPerNotch * FlashlightController.FlickWindow > FlashlightController.FlickNotches * 0.8f) { skipped++; continue; }
                 cases++;
                 var w = SimWheel(c, fr, d, fps, rate, 1f);
                 maxStep = Mathf.Max(maxStep, w.MaxStep);
@@ -257,7 +317,7 @@ namespace TightBeam.DevTools
                     Core.Log.Msg($"[Debug] tbscroll matrix case FAIL: frames={fr} delta={d} fps={fps} rate={rate} after={w.After:0.000} tEnd={w.TEnd:0.000} maxFrameStep={w.MaxStep:0.0000}");
                 }
             }
-            Core.Log.Msg($"[Debug] tbscroll matrix: cases={cases} fails={fails} maxFrameStep={maxStep:0.0000} maxAfter={maxAfter:0.000} minAfter={minAfter:0.000} sensitivity={sens:0.000}");
+            Core.Log.Msg($"[Debug] tbscroll matrix: cases={cases} fails={fails} skipped={skipped} maxFrameStep={maxStep:0.0000} maxAfter={maxAfter:0.000} minAfter={minAfter:0.000} sensitivity={sens:0.000}");
         }
 
         // ----- real wheel input -----------------------------------------------------------------------------------

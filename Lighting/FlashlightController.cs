@@ -40,6 +40,19 @@ namespace TightBeam.Lighting
         // already reports notches (1 per notch, fractions from high-resolution and smooth-scrolling wheels).
         private const float WheelDeltaScaleThreshold = 20f;
         private const float WheelDelta = 120f;
+
+        // A flick is a burst of same-direction notches this dense: FlickNotches within a rolling FlickWindow. Recorded
+        // wheel data separates the two cleanly: flicks are 20-51 notches in 0.09-0.20 s, while the densest normal
+        // swipes reach 15 notches. 18 sits between them. The burst ends after FlickGap seconds without a notch.
+        internal const float FlickNotches = 18f;  // notches
+        internal const float FlickWindow = 0.2f;  // seconds
+        private const float FlickGap = 0.15f;     // seconds
+        private float _scrollClock;               // seconds of scroll input seen, advanced by the frame times
+        private float _lastNotchClock = float.NegativeInfinity;
+        private readonly List<float> _flickTimes = new List<float>();   // notches inside the rolling window: time ...
+        private readonly List<float> _flickAmounts = new List<float>(); // ... and size
+        private int _flickSign;       // direction (+1 up, -1 down) of the notches in the window
+        private bool _flickActive;    // the current burst was recognised as a flick; its remaining notches are ignored
         private float _intensity;
         private Color _color = Color.white;
         private float? _manualRange, _manualAngle; // API SetRange/SetSpotAngle pins; cleared when the player scrolls focus
@@ -265,21 +278,35 @@ namespace TightBeam.Lighting
         /// <summary>Per-frame focus scroll input (called every frame while the modifier is held, also on frames
         /// without scroll). The delta is converted to notches and each notch asks for FocusSensitivity of focus
         /// change. That change is queued and applied to the target under a rate cap: at most one notch step per
-        /// frame and at most ScrollMaxSpeed per second beyond a small burst allowance. There is no speed ramp and no
-        /// snap to an extreme, so focus only ever slides step by step, whatever the wheel reports. Turning the wheel
-        /// the other way drops what is still queued, so a reversal answers at once. The displayed focus eases toward
-        /// the target via Tick.</summary>
+        /// frame and at most ScrollMaxSpeed per second beyond a small burst allowance, so focus slides step by step,
+        /// whatever the wheel reports. The one exception is a flick: FlickNotches or more notches in one direction
+        /// within FlickWindow send the target to that end at once (the displayed focus still eases there) and the
+        /// rest of the burst is ignored. Turning the wheel the other way drops what is still queued and restarts the
+        /// flick count, so a reversal answers at once. The displayed focus eases toward the target via Tick.</summary>
         public void UpdateFocusScroll(float scrollDelta, float dt)
         {
             if (dt < 0f) dt = 0f;
             float stepSize = TightBeamPreferences.FocusSensitivity;
             float maxPending = stepSize * ScrollPendingSteps;
             _scrollBudget = Mathf.Min(ScrollBurst, _scrollBudget + ScrollMaxSpeed * dt);
+            _scrollClock += dt;
+            if (_scrollClock - _lastNotchClock > FlickGap) ClearFlick();
 
             float notches = DeltaToNotches(scrollDelta);
             if (Mathf.Abs(notches) > 0.0001f)
             {
                 float dir = TightBeamPreferences.InvertFocusScroll ? -1f : 1f;
+                int sign = notches * dir > 0f ? 1 : -1;
+                if (sign != _flickSign) { ClearFlick(); _flickSign = sign; }
+                _lastNotchClock = _scrollClock;
+                if (_flickActive) return;
+                if (CountFlickNotches(Mathf.Abs(notches)) >= FlickNotches)
+                {
+                    _flickActive = true;
+                    _scrollPending = 0f;
+                    SnapFocusTarget(sign > 0 ? 1f : 0f);
+                    return;
+                }
                 float ask = notches * dir * stepSize;
                 if (_scrollPending != 0f && Mathf.Sign(ask) != Mathf.Sign(_scrollPending)) _scrollPending = 0f;
                 _scrollPending = Mathf.Clamp(_scrollPending + ask, -maxPending, maxPending);
@@ -306,6 +333,30 @@ namespace TightBeam.Lighting
         {
             _scrollPending = 0f;
             _scrollBudget = ScrollBurst;
+            ClearFlick();
+            _lastNotchClock = float.NegativeInfinity;
+        }
+
+        // Adds notches to the rolling window and returns how many same-direction notches it now holds.
+        private float CountFlickNotches(float amount)
+        {
+            _flickTimes.Add(_scrollClock);
+            _flickAmounts.Add(amount);
+            float sum = 0f;
+            for (int i = 0; i < _flickTimes.Count; )
+            {
+                if (_scrollClock - _flickTimes[i] > FlickWindow) { _flickTimes.RemoveAt(i); _flickAmounts.RemoveAt(i); }
+                else { sum += _flickAmounts[i]; i++; }
+            }
+            return sum;
+        }
+
+        private void ClearFlick()
+        {
+            _flickTimes.Clear();
+            _flickAmounts.Clear();
+            _flickSign = 0;
+            _flickActive = false;
         }
 
         // ----- base setters (API) ---------------------------------------------------------------------------------
