@@ -137,9 +137,50 @@ def main():
     r.check("held scrolling stays smooth (no jump to the extreme)",
             v is not None and 0.2 < v["change"] < 0.7 and v["after"] < 0.99, d)
     v, d = scroll("flick")
-    r.check("a real flick still snaps to the extreme", v is not None and v["after"] >= 0.999, d)
+    r.check("a fast flick slides instead of jumping to the extreme",
+            v is not None and v["change"] > 0.2 and v["after"] < 0.99, d)
     v, d = scroll("clamp")
     r.check("focus clamps at the maximum", v is not None and 0.999 <= v["after"] <= 1.0, d)
+
+    # Real wheels: one notch split over several frames adds up to exactly one step.
+    for frames, delta in ((2, "0.5"), (4, "0.25"), (8, "0.125"), (4, "30")):
+        v, d = scroll("wheel %d %s 144 1 0.3" % (frames, delta))
+        r.check("one notch split over %d frames (delta %s) moves focus by one step" % (frames, delta),
+                v is not None and abs(v["change"] - v["sensitivity"]) < 0.002, d)
+    # Normal and fast scrolling with every wheel shape: never end to end within one second, never more than one
+    # step per frame (tbscroll matrix runs 320 cases: 1-8 frames per notch, delta 0.1-120, 30-240 fps, 8-30 notches/s).
+    out = r.cmd("tbscroll matrix", wait=1.5)
+    line = next((l for l in out if "[Debug] tbscroll matrix:" in l), None)
+    vals = {k: float(v) for k, v in re.findall(r"(\w+)=(-?[0-9.]+)", line)} if line else {}
+    first_fail = next((l.split("tbscroll", 1)[1].strip() for l in out if "matrix case FAIL" in l), "")
+    r.check("no wheel shape reaches the far end within one second",
+            line is not None and vals.get("cases", 0) > 0 and vals.get("fails", 1) == 0,
+            (line.split("tbscroll", 1)[1].strip() if line else "no matrix line") + ("  first: " + first_fail if first_fail else ""))
+    r.check("no frame moves focus by more than one step",
+            line is not None and vals.get("maxFrameStep", 1) <= vals.get("sensitivity", 0) + 0.0005,
+            "maxFrameStep=%s sensitivity=%s" % (vals.get("maxFrameStep"), vals.get("sensitivity")))
+
+    # The real input path: wheel events queued into the game's input system (tbwheel), read back through
+    # GameInput.MouseScrollDelta and the per-frame focus update, with the modifier held by the debug run.
+    def wheel(args, wait):
+        out = r.cmd("tbwheel " + args, wait=wait)
+        line = next((l for l in out if "[Debug] tbwheel: before=" in l), None)
+        if not line:
+            return None, next((l for l in out if "tbwheel" in l), "no tbwheel result line")
+        return {k: float(v) for k, v in re.findall(r"(\w+)=(-?[0-9.]+)", line)}, line.split("tbwheel:", 1)[1].strip()
+
+    v, d = wheel("1 1 120 1", 2.5)
+    r.check("real wheel event: one notch of 120 moves focus by one step",
+            v is not None and v["gameFrames"] >= 1 and abs(v["steps"] - 1) < 0.03, d)
+    v, d = wheel("1 1 0.25 4", 2.5)
+    r.check("real wheel events: one notch split into 4 x 0.25 moves focus by one step",
+            v is not None and v["gameFrames"] >= 4 and abs(v["steps"] - 1) < 0.03, d)
+    v, d = wheel("8 12 120 1", 3.5)
+    r.check("real wheel events: 8 notches at 12/s move focus by 8 steps",
+            v is not None and abs(v["steps"] - 8) < 0.1, d)
+    v, d = wheel("12 25 120 1", 3.5)
+    r.check("real wheel events: 12 fast notches (25/s) stay under the far end",
+            v is not None and v["after"] < 0.999 and v["change"] <= 0.8 + 0.16 + 0.01, d)
 
     for fx in ("blink", "flicker", "pulse", "stop"):
         out = r.cmd("tbfx " + fx, wait=1.0)

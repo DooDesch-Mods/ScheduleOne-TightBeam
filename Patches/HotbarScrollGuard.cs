@@ -22,7 +22,7 @@ namespace TightBeam.Patches
             if (!TightBeamPreferences.Enabled) return true;
             // Check the SAME scroll source the game itself reads (GameInput's new-input value), not the legacy
             // Input.GetAxis - the two disagree on some frames, which let the odd scroll leak through to the hotbar.
-            if (Input.GetKey(TightBeamPreferences.FocusModifierKey) && GameInput.MouseScrollDelta != 0f)
+            if (Core.FocusModifierHeld() && GameInput.MouseScrollDelta != 0f)
                 return false; // this ALT+scroll frame belongs to the flashlight focus - skip vanilla hotbar cycling
             return true;
         }

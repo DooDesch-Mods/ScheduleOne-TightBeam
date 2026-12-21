@@ -23,8 +23,8 @@
 - **A beam you can aim and shape.** Hold **ALT + mouse wheel** to slide a single Focus axis: the wide
   end is a short, broad flood right in front of you; the narrow end is a tight cone that throws far.
   Range and cone angle both follow the focus, so you get real control without ever washing out the map.
-- **Velocity-sensitive focus.** Scroll slowly for fine steps; flick fast and the beam races to the
-  nearest extreme. The displayed beam eases in smoothly instead of popping.
+- **Step-by-step focus.** Every wheel notch moves the focus by one step, however fast you scroll. The
+  displayed beam eases in smoothly instead of popping.
 - **Fixed, sane brightness.** The beam holds a sensible brightness within a hard floor and ceiling - no
   accidental whiteout. Brightness is not a player control; mods can drive it through the API (e.g. dim it in a
   dark room).
@@ -105,7 +105,7 @@ Settings live in `UserData/MelonPreferences.cfg` under `[TightBeam]`. Highlights
 | `ColorHex` | `#E6F2FF` | Beam colour (cool white). |
 | `CastShadows` | `true` | Soft shadows (turn off on low-end machines). |
 
-There are more fine-tuning knobs for the focus feel (sensitivity, easing, flick threshold) in the same
+There are more fine-tuning knobs for the focus feel (step size, easing) in the same
 section if you want to dial it in. Editing the file takes effect on the next launch.
 
 ## For modders

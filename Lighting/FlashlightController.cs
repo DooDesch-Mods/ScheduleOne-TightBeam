@@ -25,12 +25,21 @@ namespace TightBeam.Lighting
         private bool _isOn;
         private float _focus;        // DISPLAYED focus that drives the light (eased toward _focusTarget each frame)
         private float _focusTarget;  // where the player wants it (moves instantly on scroll)
-        private float _scrollVelEma;  // smoothed scroll speed estimate (notches per second) for the velocity-sensitive step
-        private float _scrollClock;   // modifier-held time, advanced by the frame time of each scroll update
-        private float _lastNotchTime = -1f; // _scrollClock of the previous notch, -1 = none in this gesture
-        private int _gestureNotches;  // notches in the current gesture; a pause over GestureGapSeconds ends it
-        private const float GestureGapSeconds = 0.4f;
-        private const int FlickMinNotches = 4;
+        private float _scrollPending; // focus change asked for by the wheel but not yet applied (rate cap below)
+        private float _scrollBudget = ScrollBurst; // focus change that may still be applied right now (token bucket)
+
+        // Rate limits on the focus TARGET, so no wheel, however it reports, can carry focus end to end in under a
+        // second. The bucket refills at ScrollMaxSpeed per second and holds up to ScrollBurst, so single notches and
+        // short swipes apply at once while a long fast stream is held to the cap. A frame never moves the target by
+        // more than one notch step, and the queue never holds more than ScrollPendingSteps notches, so a burst is
+        // dropped instead of draining on after the wheel has stopped.
+        private const float ScrollMaxSpeed = 0.8f;    // focus units per second
+        private const float ScrollBurst = 0.16f;      // focus units
+        private const float ScrollPendingSteps = 3f;  // notches
+        // A raw delta at or above this is on the Windows WHEEL_DELTA scale (120 per notch); below it the input path
+        // already reports notches (1 per notch, fractions from high-resolution and smooth-scrolling wheels).
+        private const float WheelDeltaScaleThreshold = 20f;
+        private const float WheelDelta = 120f;
         private float _intensity;
         private Color _color = Color.white;
         private float? _manualRange, _manualAngle; // API SetRange/SetSpotAngle pins; cleared when the player scrolls focus
@@ -246,58 +255,57 @@ namespace TightBeam.Lighting
         /// <summary>True while the TightBeam cone itself is lit this frame.</summary>
         internal bool BeamLit => _light != null && _light.enabled;
 
-        /// <summary>Per-frame focus scroll input (called every frame while the modifier is held). Every frame that carries
-        /// scroll input is ONE notch, whatever the delta's size: the raw value is 1 or 120 per notch depending on the input
-        /// path, so only its sign is used. The scroll speed is the notch rate (notches per second) taken from the time
-        /// between notches. A lone notch has no previous notch to compare with, so it moves focus by exactly
-        /// FocusSensitivity. Faster scrolling ramps the step up on a super-linear curve; a genuine flick (rate past the
-        /// flick threshold for several notches in a row) snaps the target to the nearest extreme. The displayed focus
-        /// still eases in smoothly via Tick.</summary>
+        /// <summary>Converts one frame's raw wheel delta into notches. The game's input path reports 120 per notch on
+        /// some setups and 1 per notch on others; high-resolution and smooth-scrolling wheels split a notch into
+        /// several smaller deltas over consecutive frames. Both scales map to notches, so the split parts add up to
+        /// one notch instead of each counting as a whole one.</summary>
+        internal static float DeltaToNotches(float scrollDelta)
+            => Mathf.Abs(scrollDelta) >= WheelDeltaScaleThreshold ? scrollDelta / WheelDelta : scrollDelta;
+
+        /// <summary>Per-frame focus scroll input (called every frame while the modifier is held, also on frames
+        /// without scroll). The delta is converted to notches and each notch asks for FocusSensitivity of focus
+        /// change. That change is queued and applied to the target under a rate cap: at most one notch step per
+        /// frame and at most ScrollMaxSpeed per second beyond a small burst allowance. There is no speed ramp and no
+        /// snap to an extreme, so focus only ever slides step by step, whatever the wheel reports. Turning the wheel
+        /// the other way drops what is still queued, so a reversal answers at once. The displayed focus eases toward
+        /// the target via Tick.</summary>
         public void UpdateFocusScroll(float scrollDelta, float dt)
         {
-            _scrollClock += dt;
-            if (Mathf.Abs(scrollDelta) > 0.0001f)
-            {
-                float interval = _scrollClock - _lastNotchTime;
-                bool sameGesture = _lastNotchTime >= 0f && interval <= GestureGapSeconds;
-                _gestureNotches = sameGesture ? _gestureNotches + 1 : 1;
-                if (sameGesture)
-                {
-                    float rate = 1f / Mathf.Max(interval, 1f / 240f);
-                    float kAttack = 1f - Mathf.Exp(-interval / TightBeamPreferences.FocusVelAttackTau);
-                    _scrollVelEma = Mathf.Lerp(_scrollVelEma, rate, kAttack);
-                }
-                else _scrollVelEma = 0f;
-                _lastNotchTime = _scrollClock;
+            if (dt < 0f) dt = 0f;
+            float stepSize = TightBeamPreferences.FocusSensitivity;
+            float maxPending = stepSize * ScrollPendingSteps;
+            _scrollBudget = Mathf.Min(ScrollBurst, _scrollBudget + ScrollMaxSpeed * dt);
 
-                float refRate = TightBeamPreferences.FocusVelocityRefRate;
-                float flickRate = refRate * TightBeamPreferences.FocusFlickRateMultiplier;
+            float notches = DeltaToNotches(scrollDelta);
+            if (Mathf.Abs(notches) > 0.0001f)
+            {
                 float dir = TightBeamPreferences.InvertFocusScroll ? -1f : 1f;
-                float sign = Mathf.Sign(scrollDelta) * dir;
+                float ask = notches * dir * stepSize;
+                if (_scrollPending != 0f && Mathf.Sign(ask) != Mathf.Sign(_scrollPending)) _scrollPending = 0f;
+                _scrollPending = Mathf.Clamp(_scrollPending + ask, -maxPending, maxPending);
+            }
 
-                if (_gestureNotches >= FlickMinNotches && _scrollVelEma >= flickRate)
-                    SnapFocusTarget(sign > 0f ? 1f : 0f);
-                else
-                {
-                    float t = Mathf.Clamp01((_scrollVelEma - refRate) / Mathf.Max(0.0001f, flickRate - refRate));
-                    float step = Mathf.Lerp(TightBeamPreferences.FocusSensitivity, TightBeamPreferences.FocusMaxStep,
-                                            Mathf.Pow(t, TightBeamPreferences.FocusVelocityGamma));
-                    MoveFocusTarget(sign * step);
-                }
-            }
-            else
+            if (_scrollPending == 0f) return;
+            // Nothing left to move toward: drop the queue at the end stop so it cannot push back later.
+            if ((_scrollPending > 0f && _focusTarget >= 1f) || (_scrollPending < 0f && _focusTarget <= 0f))
             {
-                float kDecay = 1f - Mathf.Exp(-dt / TightBeamPreferences.FocusVelDecayTau);
-                _scrollVelEma = Mathf.Lerp(_scrollVelEma, 0f, kDecay);
+                _scrollPending = 0f;
+                return;
             }
+            float move = Mathf.Min(Mathf.Abs(_scrollPending), _scrollBudget, stepSize);
+            if (move <= 0f) return;
+            float signed = Mathf.Sign(_scrollPending) * move;
+            _scrollPending -= signed;
+            if (Mathf.Abs(_scrollPending) < 0.00001f) _scrollPending = 0f;
+            _scrollBudget -= move;
+            MoveFocusTarget(signed);
         }
 
-        /// <summary>Called when the focus modifier is released - the scroll gesture is over.</summary>
+        /// <summary>Called when the focus modifier is released - the scroll gesture is over and its queue is dropped.</summary>
         public void ResetFocusScrollVelocity()
         {
-            _scrollVelEma = 0f;
-            _gestureNotches = 0;
-            _lastNotchTime = -1f;
+            _scrollPending = 0f;
+            _scrollBudget = ScrollBurst;
         }
 
         // ----- base setters (API) ---------------------------------------------------------------------------------

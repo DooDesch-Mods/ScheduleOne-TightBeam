@@ -22,12 +22,6 @@ namespace TightBeam.Config
         private static MelonPreferences_Entry<float> _defaultFocus;
         private static MelonPreferences_Entry<float> _focusSensitivity;
         private static MelonPreferences_Entry<float> _focusEaseTau;
-        private static MelonPreferences_Entry<float> _focusMaxStep;
-        private static MelonPreferences_Entry<float> _focusVelocityGamma;
-        private static MelonPreferences_Entry<float> _focusVelocityRefRate;
-        private static MelonPreferences_Entry<float> _focusFlickRateMultiplier;
-        private static MelonPreferences_Entry<float> _focusVelAttackTau;
-        private static MelonPreferences_Entry<float> _focusVelDecayTau;
         private static MelonPreferences_Entry<bool> _invertFocusScroll;
         private static MelonPreferences_Entry<float> _rangeWide;
         private static MelonPreferences_Entry<float> _rangeNarrow;
@@ -54,12 +48,6 @@ namespace TightBeam.Config
         public static float DefaultFocus => Mathf.Clamp01(_defaultFocus.Value);
         public static float FocusSensitivity => Mathf.Clamp(_focusSensitivity.Value, 0.005f, 1f);
         public static float FocusEaseTau => Mathf.Clamp(_focusEaseTau.Value, 0.02f, 0.15f);
-        public static float FocusMaxStep => Mathf.Clamp(_focusMaxStep.Value, FocusSensitivity, 1f);
-        public static float FocusVelocityGamma => Mathf.Clamp(_focusVelocityGamma.Value, 1f, 4f);
-        public static float FocusVelocityRefRate => Mathf.Clamp(_focusVelocityRefRate.Value, 0.5f, 30f);
-        public static float FocusFlickRateMultiplier => Mathf.Clamp(_focusFlickRateMultiplier.Value, 1.5f, 10f);
-        public static float FocusVelAttackTau => Mathf.Clamp(_focusVelAttackTau.Value, 0.01f, 0.2f);
-        public static float FocusVelDecayTau => Mathf.Clamp(_focusVelDecayTau.Value, 0.05f, 0.4f);
         public static bool InvertFocusScroll => _invertFocusScroll.Value;
 
         /// <summary>Range at full-WIDE focus (Pegel high): a short, near flood. Clamped sane.</summary>
@@ -102,14 +90,8 @@ namespace TightBeam.Config
             _maxIntensity = _cat.CreateEntry("MaxIntensity", 20f, description: L10n.T("Hard ceiling for brightness (also clamps mod/API overrides, so nothing can blind the screen)."));
             _defaultFocus = _cat.CreateEntry("DefaultFocus", 0.5f,
                 description: L10n.T("Starting focus/Pegel 0..1. 1 = wide short-range flood, 0 = narrow long-range throw, 0.5 = a balanced ~mid beam."));
-            _focusSensitivity = _cat.CreateEntry("FocusSensitivity", 0.08f, description: L10n.T("Focus change per notch at SLOW/precise scroll speed (the fine-adjustment floor step)."));
+            _focusSensitivity = _cat.CreateEntry("FocusSensitivity", 0.08f, description: L10n.T("Focus change per mouse-wheel notch."));
             _focusEaseTau = _cat.CreateEntry("FocusEaseTau", 0.05f, description: L10n.T("Seconds for the displayed beam to ease toward the target focus after a scroll (settle ~4x this). 0.02 = near-instant/steppy, 0.15 = very smooth."));
-            _focusMaxStep = _cat.CreateEntry("FocusMaxStep", 0.35f, description: L10n.T("Largest per-notch focus step from a fast (but not flick-threshold) scroll."));
-            _focusVelocityGamma = _cat.CreateEntry("FocusVelocityGamma", 2.0f, description: L10n.T("Curve exponent shaping how step size ramps up with scroll speed (higher = more ease-in, slow stays fine longer)."));
-            _focusVelocityRefRate = _cat.CreateEntry("FocusVelocityRefRate", 5f, description: L10n.T("Scroll rate (units/sec) at/below which focus changes by plain FocusSensitivity per notch (slow single ticks read ~2-4)."));
-            _focusFlickRateMultiplier = _cat.CreateEntry("FocusFlickRateMultiplier", 2.0f, description: L10n.T("Flick threshold = FocusVelocityRefRate * this (default 5*2=10); crossing it races focus to the nearest extreme. Fast flicks read ~27+."));
-            _focusVelAttackTau = _cat.CreateEntry("FocusVelAttackTau", 0.05f, description: L10n.T("How quickly the scroll-speed estimate reacts to a new, faster scroll."));
-            _focusVelDecayTau = _cat.CreateEntry("FocusVelDecayTau", 0.15f, description: L10n.T("How quickly the scroll-speed estimate cools down once scrolling pauses/stops."));
             _invertFocusScroll = _cat.CreateEntry("InvertFocusScroll", false, description: L10n.T("Flip which scroll direction widens the beam."));
             _rangeWide = _cat.CreateEntry("RangeWide", 8f, description: L10n.T("Beam range (m) at full WIDE focus - a short near flood."));
             _rangeNarrow = _cat.CreateEntry("RangeNarrow", 34f, description: L10n.T("Beam range (m) at full NARROW focus - a long far throw."));

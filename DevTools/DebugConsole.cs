@@ -25,7 +25,9 @@ namespace TightBeam.DevTools
             new[] { "tbon", "switch the game flashlight on", "tbon" },
             new[] { "tboff", "switch the game flashlight off", "tboff" },
             new[] { "tbfocus", "set the focus target, 0 = narrow throw, 1 = wide flood", "tbfocus 0.2" },
-            new[] { "tbscroll", "feed simulated wheel notches into the focus scroll logic and log the focus target before and after: one [delta fps], burst [notches perSecond], held [seconds perSecond], flick, clamp", "tbscroll one 120 60" },
+            new[] { "tbscroll", "feed simulated wheel input into the focus scroll logic and log the focus target before and after: one [delta fps], burst [notches perSecond], held [seconds perSecond], flick, clamp, wheel [framesPerNotch delta fps notchesPerSecond seconds], matrix", "tbscroll wheel 4 0.25 144 12 1" },
+            new[] { "tbwheel", "queue real mouse-wheel events into the game's input system with the focus modifier held, then log what the focus did: [notches perSecond delta framesPerNotch]", "tbwheel 6 12 120 1" },
+            new[] { "tbwheellog", "1 = log every frame with wheel input (game, legacy and device values, frame time, focus target), 0 = off", "tbwheellog 1" },
             new[] { "tbvanilla", "1 = hide the beam and show the game's own flashlight light, 0 = back to TightBeam", "tbvanilla 1" },
             new[] { "tbflashprobe", "toggle the flashlight N times and count frames where the game's own flashlight light is lit", "tbflashprobe 10" },
             new[] { "tbfx","run an effect: blink [times interval], flicker [strength seconds hz], pulse [amp period seconds], stop", "tbfx flicker 0.6 3 12" },
@@ -92,6 +94,14 @@ namespace TightBeam.DevTools
                 case "tbscroll":
                     ScrollSim(c, parts);
                     break;
+                case "tbwheel":
+                    if (_injecting) { Core.Log.Warning("[Debug] tbwheel: a run is still going"); break; }
+                    MelonLoader.MelonCoroutines.Start(WheelInject((int)Arg(parts, 1, 6f), Arg(parts, 2, 12f), Arg(parts, 3, 120f), (int)Arg(parts, 4, 1f)));
+                    break;
+                case "tbwheellog":
+                    WheelLog = parts.Length < 2 || parts[1] != "0";
+                    Core.Log.Msg($"[Debug] tbwheellog: {(WheelLog ? "on" : "off")}");
+                    break;
                 case "tbvanilla":
                     c.DebugShowVanilla = parts.Length < 2 || parts[1] != "0";
                     Core.Log.Msg($"[Debug] tbvanilla: {(c.DebugShowVanilla ? "showing the vanilla flashlight light" : "showing the TightBeam cone")}, flashlight {(c.IsOn ? "on" : "off")}");
@@ -138,6 +148,16 @@ namespace TightBeam.DevTools
                     case "flick":
                         SimNotches(c, 12, 40f, 60f, 1f);
                         break;
+                    case "wheel":
+                    {
+                        var w = SimWheel(c, (int)A(2, 4f), A(3, 0.25f), A(4, 144f), A(5, 12f), A(6, 1f));
+                        Core.Log.Msg($"[Debug] tbscroll wheel: before=0.000 after={w.After:0.000} change={w.After:0.000} " +
+                                     $"tEnd={w.TEnd:0.000} maxFrameStep={w.MaxStep:0.0000} sensitivity={sens:0.000}");
+                        return;
+                    }
+                    case "matrix":
+                        WheelMatrix(c);
+                        return;
                     case "clamp":
                         c.SetFocus(0.99f);
                         before = c.FocusTarget;
@@ -171,6 +191,182 @@ namespace TightBeam.DevTools
             }
             for (int i = 0; i < 30; i++) c.UpdateFocusScroll(0f, dt);
         }
+
+        private struct WheelResult { public float After, TEnd, MaxStep; }
+
+        // Models a real wheel: notch k starts at frame round(k * fps / notchesPerSecond) and reports the given raw
+        // delta on framesPerNotch consecutive frames (high-resolution and smooth wheels split a notch, a held input
+        // value repeats it). Overlapping notches add up in a frame, as the input system sums a frame's events.
+        // Starts at focus 0 and scrolls up for the given seconds. TEnd is the time the target first reached the far
+        // end (-1 = never), MaxStep the largest target change in one frame.
+        private static WheelResult SimWheel(FlashlightController c, int framesPerNotch, float delta, float fps, float notchesPerSecond, float seconds)
+        {
+            framesPerNotch = Mathf.Max(1, framesPerNotch);
+            fps = Mathf.Max(1f, fps);
+            notchesPerSecond = Mathf.Max(0.01f, notchesPerSecond);
+            float dt = 1f / fps;
+            int frames = Mathf.CeilToInt(seconds * fps);
+            c.SetFocus(0f);
+            c.ResetFocusScrollVelocity();
+            var r = new WheelResult { TEnd = -1f };
+            float prev = c.FocusTarget;
+            for (int f = 0; f < frames; f++)
+            {
+                int active = 0;
+                for (int k = 0; ; k++)
+                {
+                    int start = Mathf.RoundToInt(k * fps / notchesPerSecond);
+                    if (start > f) break;
+                    if (f < start + framesPerNotch) active++;
+                }
+                c.UpdateFocusScroll(active * delta, dt);
+                float now = c.FocusTarget;
+                r.MaxStep = Mathf.Max(r.MaxStep, Mathf.Abs(now - prev));
+                if (r.TEnd < 0f && now >= 0.999f) r.TEnd = (f + 1) * dt;
+                prev = now;
+            }
+            r.After = c.FocusTarget;
+            return r;
+        }
+
+        // Every wheel shape in the matrix scrolls up for one second from focus 0. Each case fails if the target
+        // reached the far end within that second or moved by more than one notch step in a single frame.
+        private static void WheelMatrix(FlashlightController c)
+        {
+            int[] framesPerNotch = { 1, 2, 4, 8 };
+            float[] deltas = { 0.1f, 0.25f, 0.5f, 1f, 120f };
+            float[] fpsList = { 30f, 60f, 144f, 240f };
+            float[] rates = { 8f, 12f, 20f, 30f };
+            float sens = TightBeamPreferences.FocusSensitivity;
+            int cases = 0, fails = 0;
+            float maxStep = 0f, maxAfter = 0f, minAfter = 1f;
+            foreach (int fr in framesPerNotch)
+            foreach (float d in deltas)
+            foreach (float fps in fpsList)
+            foreach (float rate in rates)
+            {
+                cases++;
+                var w = SimWheel(c, fr, d, fps, rate, 1f);
+                maxStep = Mathf.Max(maxStep, w.MaxStep);
+                maxAfter = Mathf.Max(maxAfter, w.After);
+                minAfter = Mathf.Min(minAfter, w.After);
+                bool ok = w.TEnd < 0f && w.MaxStep <= sens + 0.0005f && w.After > 0f;
+                if (!ok)
+                {
+                    fails++;
+                    Core.Log.Msg($"[Debug] tbscroll matrix case FAIL: frames={fr} delta={d} fps={fps} rate={rate} after={w.After:0.000} tEnd={w.TEnd:0.000} maxFrameStep={w.MaxStep:0.0000}");
+                }
+            }
+            Core.Log.Msg($"[Debug] tbscroll matrix: cases={cases} fails={fails} maxFrameStep={maxStep:0.0000} maxAfter={maxAfter:0.000} minAfter={minAfter:0.000} sensitivity={sens:0.000}");
+        }
+
+        // ----- real wheel input -----------------------------------------------------------------------------------
+
+        /// <summary>Holds the focus modifier for the game while tbwheel runs; Core reads it next to the real key.</summary>
+        internal static bool ForceModifier;
+        internal static bool WheelLog = true;
+        private static bool _injecting;
+        private static int _injFrames, _injGameFrames;
+        private static float _injGameSum;
+        private static float _lastGame;
+        private static bool _deviceReadFailed, _legacyReadFailed;
+
+        /// <summary>Called by Core every frame while the beam is on, before the focus update. Logs one line for each
+        /// frame where any wheel source is non-zero and for the frame after, so the next hand test shows how a real
+        /// wheel reports: the game's value (what the focus reads), Unity's legacy Input value and the input-system
+        /// mouse device value, with the frame time.</summary>
+        internal static void WheelFrame(bool held, float game, float dt, float targetBefore, float targetAfter)
+        {
+            if (_injecting)
+            {
+                _injFrames++;
+                if (game != 0f) { _injGameFrames++; _injGameSum += game; }
+            }
+            if (!WheelLog) { _lastGame = game; return; }
+            float legacy = 0f, device = 0f;
+            if (!_legacyReadFailed)
+            {
+                try { legacy = Input.mouseScrollDelta.y; }
+                catch (Exception e) { _legacyReadFailed = true; Core.Log.Warning($"[Debug] tbwheellog: legacy Input.mouseScrollDelta unreadable, logging it as 0 from now on: {e.Message}"); }
+            }
+            if (!_deviceReadFailed)
+            {
+                try { var m = UnityEngine.InputSystem.Mouse.current; device = m != null ? m.scroll.y.ReadValue() : 0f; }
+                catch (Exception e) { _deviceReadFailed = true; Core.Log.Warning($"[Debug] tbwheellog: Mouse.current.scroll unreadable, logging it as 0 from now on: {e.Message}"); }
+            }
+            if (game != 0f || legacy != 0f || device != 0f || _lastGame != 0f)
+                Core.Log.Msg($"[Debug] wheel f={Time.frameCount} dt={dt * 1000f:0.0}ms held={held} game={game:0.###} legacy={legacy:0.###} device={device:0.###} " +
+                             $"notches={FlashlightController.DeltaToNotches(game):0.###} target={targetBefore:0.000}->{targetAfter:0.000}");
+            _lastGame = game;
+        }
+
+        // Queues wheel events into the input system the game reads (Mouse.current.scroll), one per frame for
+        // framesPerNotch frames per notch, with the modifier held through ForceModifier. This runs the whole real
+        // path: input system, the game's PlayerInput message into GameInput.MouseScrollDelta, Core, the focus logic.
+        private static System.Collections.IEnumerator WheelInject(int notches, float perSecond, float delta, int framesPerNotch)
+        {
+            var c = FlashlightController.Instance;
+            UnityEngine.InputSystem.Mouse mouse = null;
+            try { mouse = UnityEngine.InputSystem.Mouse.current; }
+            catch (Exception e) { Core.Log.Error($"[Debug] tbwheel: Mouse.current failed: {e.Message}"); }
+            if (mouse == null) { Core.Log.Warning("[Debug] tbwheel: no input-system mouse, nothing queued"); yield break; }
+            if (!c.IsOn) Core.Log.Warning("[Debug] tbwheel: the flashlight is off, so the focus is not read; run tbon first");
+
+            float saved = c.FocusTarget;
+            c.SetFocus(0.2f);
+            c.ResetFocusScrollVelocity();
+            float before = c.FocusTarget;
+            _injecting = true; _injFrames = 0; _injGameFrames = 0; _injGameSum = 0f;
+            ForceModifier = true;
+            int queued = 0, failed = 0;
+            float start = Time.unscaledTime;
+            Core.Log.Msg($"[Debug] tbwheel: start notches={notches} perSecond={perSecond} delta={delta} framesPerNotch={framesPerNotch} " +
+                         $"mouseEnabled={mouse.enabled} focused={Application.isFocused}");
+            for (int n = 0; n < notches; n++)
+            {
+                for (int i = 0; i < Mathf.Max(1, framesPerNotch); i++)
+                {
+                    if (QueueScroll(mouse, delta)) queued++; else failed++;
+                    yield return null;
+                }
+                float next = start + (n + 1) / Mathf.Max(0.1f, perSecond);
+                while (Time.unscaledTime < next) yield return null;
+            }
+            for (int i = 0; i < 30; i++) yield return null;
+            float elapsed = Time.unscaledTime - start;
+            ForceModifier = false;
+            _injecting = false;
+            float after = c.FocusTarget;
+            float sens = TightBeamPreferences.FocusSensitivity;
+            Core.Log.Msg($"[Debug] tbwheel: before={before:0.000} after={after:0.000} change={after - before:0.000} steps={(after - before) / sens:0.00} " +
+                         $"queued={queued} failed={failed} frames={_injFrames} gameFrames={_injGameFrames} gameSum={_injGameSum:0.###} elapsed={elapsed:0.00}s sensitivity={sens:0.000}");
+            c.SetFocus(saved);
+            c.ResetFocusScrollVelocity();
+        }
+
+        private static bool QueueScroll(UnityEngine.InputSystem.Mouse mouse, float delta)
+        {
+            try
+            {
+                Unity.Collections.NativeArray<byte> buffer = UnityEngine.InputSystem.LowLevel.StateEvent.From(mouse, out UnityEngine.InputSystem.LowLevel.InputEventPtr eventPtr);
+                try
+                {
+                    float raw = delta;
+                    Il2CppSystem.Single value = System.Runtime.CompilerServices.Unsafe.As<float, Il2CppSystem.Single>(ref raw);
+                    UnityEngine.InputSystem.InputControlExtensions.WriteValueFromObjectIntoEvent(mouse.scroll.y, eventPtr, value.BoxIl2CppObject());
+                    UnityEngine.InputSystem.InputSystem.QueueEvent(eventPtr);
+                }
+                finally { buffer.Dispose(); }
+                return true;
+            }
+            catch (Exception e)
+            {
+                Core.Log.Error($"[Debug] tbwheel: could not queue a scroll event: {e.Message}");
+                return false;
+            }
+        }
+
+        private static float Arg(string[] parts, int i, float d) => parts.Length > i && TryFloat(parts[i], out float v) ? v : d;
 
         private static void Fx(FlashlightController c, string[] parts)
         {
