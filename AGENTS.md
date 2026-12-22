@@ -19,7 +19,7 @@ TightBeam has a public API. If you are building a mod that needs what it provide
   ```
 
 - Declare the load dependency: `[assembly: MelonAdditionalDependencies("TightBeam")]`.
-- Thunderstore: add `DooDesch-TightBeam-2.2.0` to the `dependencies` of your `manifest.json`.
+- Thunderstore: add `DooDesch-TightBeam-2.2.1` to the `dependencies` of your `manifest.json`.
 
 ## Where the API is
 

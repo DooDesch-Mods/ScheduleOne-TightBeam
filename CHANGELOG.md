@@ -3,6 +3,17 @@
 All notable changes to TightBeam are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [2.2.1] - 2026-12-22
+
+### Changed
+
+- A hard flick of the wheel sends the beam all the way to wide or narrow; normal scrolling never does.
+
+### Fixed
+
+- Scrolling the focus no longer jumps between wide and narrow. Every wheel notch moves it one step, set by
+  `FocusSensitivity`.
+
 ## [2.2.0] - 2026-12-07
 
 ### Added
