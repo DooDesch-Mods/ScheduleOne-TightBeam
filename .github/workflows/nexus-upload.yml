@@ -1,7 +1,7 @@
 name: Upload a released version to Nexus
 
 # For a release whose Nexus job failed after GitHub and Thunderstore were already published. It takes the
-# archive from the GitHub release, so the tag stays where it is and nothing is built again.
+# archive the release run built (kept as its artifact), so the tag stays where it is and nothing is built again.
 
 on:
   workflow_dispatch:
@@ -9,20 +9,30 @@ on:
       version:
         description: Released version without the v, for example 2.2.1
         required: true
+      run_id:
+        description: Id of the release run that built this version
+        required: true
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   nexus:
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ inputs.version }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Get the archive and the changelog section
+      - name: Download the archive of the release run
+        uses: actions/download-artifact@v4
+        with:
+          name: TightBeam-nexus
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Check the archive and read the changelog section
         id: get
         run: |
           set -euo pipefail
@@ -30,7 +40,7 @@ jobs:
             echo "::error::Version must be X.Y.Z, got '$VERSION'."
             exit 1
           fi
-          gh release download "v$VERSION" --pattern "TightBeam_${VERSION}_nexus.zip"
+          test -f "TightBeam_${VERSION}_nexus.zip"
           # The Changelogs tab takes plain text, one entry per line.
           NOTES=$(awk -v v="$VERSION" '
             index($0,"## ["v"]")==1 {grab=1; next}
