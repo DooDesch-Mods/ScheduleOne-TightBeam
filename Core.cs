@@ -70,12 +70,30 @@ namespace TightBeam
             if (!c.IsOn) return;
 
             // ALT + mouse wheel -> focus / Pegel. Call the controller EVERY frame while the modifier is held (even on
-            // zero-scroll frames, so the scroll-speed estimate can decay); reset it when released. Same GameInput
+            // zero-scroll frames, so the rate cap can apply queued focus change); reset it when released. Same GameInput
             // source as the hotbar-suppression guard, so the two stay frame-perfectly in sync.
-            if (Input.GetKey(TightBeamPreferences.FocusModifierKey))
-                c.UpdateFocusScroll(Il2CppScheduleOne.GameInput.MouseScrollDelta, Time.deltaTime);
+            bool held = FocusModifierHeld();
+            float scroll = Il2CppScheduleOne.GameInput.MouseScrollDelta;
+#if DEBUG
+            float targetBefore = c.FocusTarget;
+#endif
+            if (held)
+                c.UpdateFocusScroll(scroll, Time.deltaTime);
             else
                 c.ResetFocusScrollVelocity();
+#if DEBUG
+            DevTools.DebugConsole.WheelFrame(held, scroll, Time.deltaTime, targetBefore, c.FocusTarget);
+#endif
+        }
+
+        /// <summary>Whether the focus modifier is held this frame. The hotbar guard asks the same, so the two agree.
+        /// Debug builds also count a modifier held by the tbwheel console run.</summary>
+        internal static bool FocusModifierHeld()
+        {
+#if DEBUG
+            if (DevTools.DebugConsole.ForceModifier) return true;
+#endif
+            return Input.GetKey(TightBeamPreferences.FocusModifierKey);
         }
 
         public override void OnLateUpdate()

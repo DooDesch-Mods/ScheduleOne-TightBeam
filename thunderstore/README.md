@@ -19,8 +19,8 @@
 
 - **A beam you can aim and shape.** Hold **ALT + mouse wheel** to slide a single Focus axis: wide end =
   a short, broad flood; narrow end = a tight cone that throws far. Range and cone angle both follow it.
-- **Velocity-sensitive focus.** Scroll slowly for fine steps; flick fast and the beam races to the
-  nearest extreme, easing in smoothly instead of popping.
+- **Step-by-step focus.** Every wheel notch moves the focus by one step, however fast you scroll,
+  easing in smoothly instead of popping.
 - **Fixed, sane brightness.** Held within a hard floor and ceiling, so nothing blinds the screen. Brightness
   is not a player control; mods can drive it via the API for effects.
 - **Shadows and a cool-white tint by default**, both configurable, so the beam is blocked by walls and

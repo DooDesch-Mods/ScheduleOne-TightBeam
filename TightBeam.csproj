@@ -126,6 +126,11 @@
       <HintPath>$(GameManagedPath)/UnityEngine.InputLegacyModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- Input System: Debug builds only read and queue mouse-wheel events with it (tbwheel, tbwheellog). -->
+    <Reference Include="Unity.InputSystem" Condition="'$(Configuration)' == 'Debug'">
+      <HintPath>$(GameManagedPath)/Unity.InputSystem.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
   <Target Name="PostBuild" AfterTargets="Build" Condition="'$(OS)' == 'Windows_NT'">
