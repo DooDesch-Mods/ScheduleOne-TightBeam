@@ -41,11 +41,11 @@ namespace TightBeam.Lighting
         private const float WheelDeltaScaleThreshold = 20f;
         private const float WheelDelta = 120f;
 
-        // A flick is a burst of same-direction notches this dense: FlickNotches within a rolling FlickWindow. Recorded
-        // wheel data separates the two cleanly: flicks are 20-51 notches in 0.09-0.20 s, while the densest normal
-        // swipes reach 15 notches. 18 sits between them. The burst ends after FlickGap seconds without a notch.
-        internal const float FlickNotches = 18f;  // notches
-        internal const float FlickWindow = 0.2f;  // seconds
+        // A flick is told apart by speed: FlickNotches same-direction notches within a rolling FlickWindow, about
+        // 120 notches per second. Recorded wheel data: even a short flick puts 12-15 notches into 0.1 s, a full one
+        // 20-39, while an ordinary swipe stays at 11 or below. The burst ends after FlickGap seconds without a notch.
+        internal const float FlickNotches = 12f;  // notches
+        internal const float FlickWindow = 0.1f;  // seconds
         private const float FlickGap = 0.15f;     // seconds
         private float _scrollClock;               // seconds of scroll input seen, advanced by the frame times
         private float _lastNotchClock = float.NegativeInfinity;
@@ -337,7 +337,8 @@ namespace TightBeam.Lighting
             _lastNotchClock = float.NegativeInfinity;
         }
 
-        // Adds notches to the rolling window and returns how many same-direction notches it now holds.
+        // Adds notches to the rolling window and returns how many same-direction notches it now holds. The window end is
+        // exclusive (with a millisecond for float error), so a low frame rate does not count one frame too many.
         private float CountFlickNotches(float amount)
         {
             _flickTimes.Add(_scrollClock);
@@ -345,7 +346,7 @@ namespace TightBeam.Lighting
             float sum = 0f;
             for (int i = 0; i < _flickTimes.Count; )
             {
-                if (_scrollClock - _flickTimes[i] > FlickWindow) { _flickTimes.RemoveAt(i); _flickAmounts.RemoveAt(i); }
+                if (_scrollClock - _flickTimes[i] > FlickWindow - 0.001f) { _flickTimes.RemoveAt(i); _flickAmounts.RemoveAt(i); }
                 else { sum += _flickAmounts[i]; i++; }
             }
             return sum;

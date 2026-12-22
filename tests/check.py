@@ -160,7 +160,7 @@ def main():
             line is not None and vals.get("maxFrameStep", 1) <= vals.get("sensitivity", 0) + 0.0005,
             "maxFrameStep=%s sensitivity=%s" % (vals.get("maxFrameStep"), vals.get("sensitivity")))
 
-    # Burst shapes recorded from a real wheel (70 fps frames, 120 raw per notch). A flick is 18+ notches in 0.2 s and
+    # Burst shapes recorded from a real wheel (70 fps frames, 120 raw per notch). A flick is 12+ notches in 0.1 s and
     # goes to the end it points at, in both directions; a normal swipe never does and never moves more than one step
     # per frame. Every run starts at the opposite end, so reaching the far end means end to end.
     def real(args):
@@ -170,13 +170,13 @@ def main():
             return None, next((l for l in out if "tbscroll" in l), "no tbscroll real line")
         return {k: float(v) for k, v in re.findall(r"(\w+)=(-?[0-9.]+)", line)}, line.split("tbscroll", 1)[1].strip()
 
-    for notches, rate in ((20, 208), (34, 225), (38, 255), (51, 255)):
+    for notches, rate in ((13, 225), (13, 194), (15, 180), (12, 293), (20, 208), (34, 225), (38, 255), (51, 255)):
         for direction in ("1", "-1"):
             v, d = real("%d %d %s" % (notches, rate, direction))
             r.check("flick of %d notches at %d/s (direction %s) reaches the end" % (notches, rate, direction),
                     v is not None and v["reachedEnd"] == 1 and v["tEnd"] < 0.35, d)
-    for notches, rate in ((1, 1), (5, 22), (9, 16), (8, 38), (8, 81), (6, 71), (12, 71), (14, 23),
-                          (12, 90), (13, 225), (13, 194), (15, 180), (12, 293)):
+    for notches, rate in ((1, 1), (5, 22), (9, 16), (8, 38), (8, 81), (6, 71), (12, 71), (14, 23), (13, 81),
+                          (12, 90)):
         for direction in ("1", "-1"):
             v, d = real("%d %d %s" % (notches, rate, direction))
             r.check("normal swipe of %d notches at %d/s (direction %s) does not jump end to end" % (notches, rate, direction),

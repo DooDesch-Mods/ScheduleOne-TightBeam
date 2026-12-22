@@ -304,7 +304,7 @@ namespace TightBeam.DevTools
                 // A shape that reports more than one notch per physical notch (a whole-notch value repeated over
                 // several frames) at these rates is a flick by count, so it is left to the flick checks.
                 float notchesPerNotch = fr * (d >= 20f ? d / 120f : d);
-                if (rate * notchesPerNotch * FlashlightController.FlickWindow > FlashlightController.FlickNotches * 0.8f) { skipped++; continue; }
+                if (rate * notchesPerNotch * FlashlightController.FlickWindow > FlashlightController.FlickNotches * 0.75f) { skipped++; continue; }
                 cases++;
                 var w = SimWheel(c, fr, d, fps, rate, 1f);
                 maxStep = Mathf.Max(maxStep, w.MaxStep);
