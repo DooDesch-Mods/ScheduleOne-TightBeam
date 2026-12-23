@@ -8,7 +8,7 @@
 > your flashlight key, then hold **ALT + mouse wheel** to go from a wide flood to a tight, far throw. No map-wide
 > floodlight, no blinding glare.
 
-![Version](https://img.shields.io/badge/version-2.2.1-blue)
+![Version](https://img.shields.io/badge/version-2.3.0-blue)
 ![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.3+-green)
 ![Status](https://img.shields.io/badge/status-working-brightgreen)
@@ -175,3 +175,5 @@ Join the DooDesch Mods Discord: update pings, polls on what comes next, and play
 ## License
 
 DooDesch API License - build on the API, do not copy the code. See [LICENSE.md](LICENSE.md).
+
+This mod is written with help from generative AI tools (Anthropic Claude, OpenAI Codex).
