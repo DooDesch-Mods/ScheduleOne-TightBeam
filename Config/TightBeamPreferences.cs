@@ -30,6 +30,16 @@ namespace TightBeam.Config
         private static MelonPreferences_Entry<string> _colorHex;
         private static MelonPreferences_Entry<bool> _castShadows;
 
+        private static MelonPreferences_Entry<bool> _phoneInHand;
+        private static MelonPreferences_Entry<bool> _torchItem;
+        private static MelonPreferences_Entry<bool> _lensPattern;
+        private static MelonPreferences_Entry<bool> _sway;
+        private static MelonPreferences_Entry<int> _airQuality;
+        private static MelonPreferences_Entry<float> _airStrength;
+        private static MelonPreferences_Entry<bool> _dust;
+        private static MelonPreferences_Entry<bool> _sounds;
+        private static MelonPreferences_Entry<bool> _hitToFix;
+
         private static MelonPreferences_Entry<bool> _remoteBeams;
         private static MelonPreferences_Entry<int> _maxRemoteBeams;
         private static MelonPreferences_Entry<float> _remoteBeamMaxDistance;
@@ -61,6 +71,19 @@ namespace TightBeam.Config
 
         public static Color Color => ParseColor(_colorHex.Value, new Color(0.90f, 0.95f, 1.00f));
         public static bool CastShadows => _castShadows.Value;
+
+        // ----- the device in the hand and the air --------------------------------------------------------------------
+
+        public static bool PhoneInHand => _phoneInHand.Value;
+        public static bool TorchItem => _torchItem.Value;
+        public static bool LensPattern => _lensPattern.Value;
+        public static bool Sway => _sway.Value;
+        /// <summary>0 = nothing in the air, 1 = fewer samples per pixel, 2 = full.</summary>
+        public static int AirQuality => Mathf.Clamp(_airQuality.Value, 0, 2);
+        public static float AirStrength => Mathf.Clamp(_airStrength.Value, 0f, 3f);
+        public static bool Dust => _dust.Value;
+        public static bool Sounds => _sounds.Value;
+        public static bool HitToFix => _hitToFix.Value;
 
         // ----- co-op: other players' beams -------------------------------------------------------------------------
 
@@ -99,6 +122,24 @@ namespace TightBeam.Config
             _angleNarrow = _cat.CreateEntry("AngleNarrow", 16f, description: L10n.T("Cone angle (deg) at full NARROW focus."));
             _colorHex = _cat.CreateEntry("ColorHex", "#E6F2FF", description: L10n.T("Beam colour (hex). Cool white by default so it reads against warm/sickly environments."));
             _castShadows = _cat.CreateEntry("CastShadows", true, description: L10n.T("Cast soft shadows so the beam is blocked by walls (turn off on low-end machines)."));
+
+            _phoneInHand = _cat.CreateEntry("PhoneInHand", true,
+                description: L10n.T("Hold the phone up in front of you while its light is on and your hands are free."));
+            _torchItem = _cat.CreateEntry("TorchItem", true,
+                description: L10n.T("The Flashlight item throws the TightBeam cone too, and the flashlight key switches it on and off while you hold it."));
+            _lensPattern = _cat.CreateEntry("LensPattern", true,
+                description: L10n.T("Give the light the pattern of its lens: even for the phone, a hot core with rings for the Flashlight item."));
+            _sway = _cat.CreateEntry("BeamSway", true,
+                description: L10n.T("Let the beam trail your view slightly and bob while you walk."));
+            _airQuality = _cat.CreateEntry("AirQuality", 2,
+                description: L10n.T("Visible cone of light in the air. 0 = off, 1 = light on the graphics card, 2 = full."));
+            _airStrength = _cat.CreateEntry("AirStrength", 1f,
+                description: L10n.T("How strong the cone of light and the dust are (0-3)."));
+            _dust = _cat.CreateEntry("Dust", true, description: L10n.T("Dust drifting through the beam."));
+            _sounds = _cat.CreateEntry("Sounds", true,
+                description: L10n.T("Sounds of the flashlight: switch, crackling, failure, hits. They follow the game's effects volume."));
+            _hitToFix = _cat.CreateEntry("HitToFix", true,
+                description: L10n.T("While another mod makes your flashlight fail, the flashlight key hits it until it works again."));
 
             _remoteBeams = _cat.CreateEntry("RemoteBeams", true,
                 description: L10n.T("In co-op, show other players' flashlights as proper TightBeam cones instead of the game's small point light."));

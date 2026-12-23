@@ -77,5 +77,7 @@ namespace TightBeam.Bridge
         public static Action<float> Cut;                // seconds, PositiveInfinity = until Restrike
         public static Action Restrike;
         public static Func<bool> IsCut;
+        public static Action<int, float> OvAir;            // override token, 0..1 = how thick the air is on top of the weather
+        public static Action<int, float> OvInterference;   // override token, 0..1
     }
 }

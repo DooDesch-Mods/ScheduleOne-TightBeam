@@ -27,6 +27,8 @@ namespace TightBeam.Net
         public Lighting.FaultKind Fault;
         public int FaultStrength, FaultSeconds, FaultSeed;   // all * 1000
 
+        public Lighting.LampKind Source;
+
         public float Intensity => I100 / 100f;
         public float Range => R10 / 10f;
         public float Angle => A10 / 10f;
@@ -36,14 +38,14 @@ namespace TightBeam.Net
 
         public bool SameAs(BeamPost o)
             => On == o.On && I100 == o.I100 && R10 == o.R10 && A10 == o.A10 && Rgb24 == o.Rgb24
-               && FxSeq == o.FxSeq && FaultSeq == o.FaultSeq;
+               && FxSeq == o.FxSeq && FaultSeq == o.FaultSeq && Source == o.Source;
     }
 
     /// <summary>
     /// The value TightBeam writes into its own Steam lobby member-data key, and reads back from everyone else's.
     ///
     ///   TB1|&lt;on&gt;|&lt;i100&gt;|&lt;r10&gt;|&lt;a10&gt;|&lt;rrggbb&gt;|&lt;fxSeq&gt;|&lt;fxKind&gt;|&lt;a&gt;|&lt;b&gt;|&lt;c&gt;|&lt;seed&gt;
-    ///       |&lt;faultSeq&gt;|&lt;faultKind&gt;|&lt;strength&gt;|&lt;seconds&gt;|&lt;faultSeed&gt;
+    ///       |&lt;faultSeq&gt;|&lt;faultKind&gt;|&lt;strength&gt;|&lt;seconds&gt;|&lt;faultSeed&gt;|&lt;source&gt;
     ///
     /// The second line came later. Faults have fields of their own instead of new effect kinds because an older
     /// reader drops the whole value when it meets an effect kind it does not know.
@@ -70,6 +72,7 @@ namespace TightBeam.Net
         private const int MinFields = 12;
         private const int MaxFields = 24;
         private const int FaultFields = 17;
+        private const int SourceField = 17;
 
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -82,7 +85,7 @@ namespace TightBeam.Net
                p.FxSeed.ToString(Inv) + "|" +
                p.FaultSeq.ToString(Inv) + "|" + ((int)p.Fault).ToString(Inv) + "|" +
                p.FaultStrength.ToString(Inv) + "|" + p.FaultSeconds.ToString(Inv) + "|" +
-               p.FaultSeed.ToString(Inv);
+               p.FaultSeed.ToString(Inv) + "|" + ((int)p.Source).ToString(Inv);
 
         internal static bool TryDecode(string raw, out BeamPost p)
         {
@@ -126,6 +129,8 @@ namespace TightBeam.Net
                 p.FaultSeconds = ClampFx(seconds);
                 p.FaultSeed = Mathf.Clamp(seed, 0, 1000 * 1000);
             }
+            if (f.Length > SourceField && TryInt(f[SourceField], out int source) && source == (int)Lighting.LampKind.Torch)
+                p.Source = Lighting.LampKind.Torch;
             return true;
         }
 

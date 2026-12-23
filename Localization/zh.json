@@ -21,5 +21,14 @@
   "Smoothing on another player's beam aim. The game replicates their camera about 10x/sec, so without this the cone steps visibly.": "平滑其他玩家光束的瞄准。游戏大约每秒 10 次同步其摄像机，不做平滑的话锥形会明显跳动。",
   "Turn off another player's vanilla flashlight lights while their TightBeam cone is shown, so you never see both at once.": "在显示其 TightBeam 锥形光束时，关闭其他玩家原版手电筒的灯光，这样你永远不会同时看到两者。",
   "Also draw a cone for players who do not have TightBeam, using your own default settings. Turn off to leave their vanilla flashlight alone.": "也为没有安装 TightBeam 的玩家绘制锥形光束，使用你自己的默认设置。关闭后，他们的原版手电筒保持不变。",
-  "Share your beam's shape, colour and effects with the other players, so they see your flashlight the way you do.": "与其他玩家共享你光束的形状、颜色和效果，让他们看到的手电筒与你所见一致。"
+  "Share your beam's shape, colour and effects with the other players, so they see your flashlight the way you do.": "与其他玩家共享你光束的形状、颜色和效果，让他们看到的手电筒与你所见一致。",
+  "Hold the phone up in front of you while its light is on and your hands are free.": "手机灯亮着且双手空闲时，将手机举在身前。",
+  "The Flashlight item throws the TightBeam cone too, and the flashlight key switches it on and off while you hold it.": "手电筒物品也会投射TightBeam光锥，手持时可用手电筒按键开关。",
+  "Give the light the pattern of its lens: even for the phone, a hot core with rings for the Flashlight item.": "为光线加上镜片图案：手机均匀，手电筒物品为明亮核心加光环。",
+  "Let the beam trail your view slightly and bob while you walk.": "让光束略微滞后于视线，并在行走时轻微晃动。",
+  "Visible cone of light in the air. 0 = off, 1 = light on the graphics card, 2 = full.": "空气中可见的光锥。0 = 关闭，1 = 减轻显卡负担，2 = 完整。",
+  "How strong the cone of light and the dust are (0-3).": "光锥和灰尘的强度 (0-3)。",
+  "Dust drifting through the beam.": "在光束中飘浮的灰尘。",
+  "Sounds of the flashlight: switch, crackling, failure, hits. They follow the game's effects volume.": "手电筒的声音：开关、噼啪声、故障、敲击。跟随游戏的音效音量。",
+  "While another mod makes your flashlight fail, the flashlight key hits it until it works again.": "当其他模组使手电筒失灵时，手电筒按键会敲打它直到恢复。"
 }

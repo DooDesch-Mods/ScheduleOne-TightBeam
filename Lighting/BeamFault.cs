@@ -22,8 +22,14 @@ namespace TightBeam.Lighting
 
         private FaultKind _kind;
         private float _start, _until, _strength, _seed;
+        private float _flashAt, _flash;
 
         public float Seed => _seed;
+
+        public FaultKind Kind { get { Advance(); return _kind; } }
+
+        /// <summary>A moment of light in a cut beam, when the device is hit.</summary>
+        public void Flash(float strength01) { _flashAt = Time.time; _flash = strength01; }
 
         /// <summary>True from the moment the beam is cut until it strikes again.</summary>
         public bool IsCut { get { Advance(); return _kind == FaultKind.Cut; } }
@@ -49,7 +55,7 @@ namespace TightBeam.Lighting
         {
             if (!(seconds > 0f)) return false;
             Advance();
-            if (_kind != FaultKind.Cut) _start = Time.time;
+            if (_kind != FaultKind.Cut) { _start = Time.time; _flash = 0f; }
             _kind = FaultKind.Cut;
             _until = float.IsInfinity(seconds) ? float.MaxValue : Time.time + Mathf.Max(CutFall, seconds);
             _seed = seed;
@@ -87,7 +93,9 @@ namespace TightBeam.Lighting
                 case FaultKind.Cut:
                 {
                     float left = Mathf.Clamp01(1f - t / CutFall);
-                    return left * left;
+                    float since = Time.time - _flashAt;
+                    float flash = since < 0.13f ? _flash * (since < 0.045f || since > 0.075f ? 1f : 0.1f) : 0f;
+                    return Mathf.Max(left * left, flash);
                 }
                 case FaultKind.Restrike: return RestrikeAt(t);
                 default: return 1f;

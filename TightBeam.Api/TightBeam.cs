@@ -72,6 +72,7 @@ namespace TightBeam.Api
         private static Action<float> _sag, _surge, _cut;
         private static Action _restrike;
         private static Func<bool> _isCut;
+        private static Action<int, float> _ovAir, _ovNoise;
         private static readonly float[] _pose = new float[12];
 
         /// <summary>Fires whenever the flashlight actually transitions on/off (player key or any mod's SetOn/Toggle).</summary>
@@ -322,6 +323,8 @@ namespace TightBeam.Api
         internal static void ClrIntensity(int t) => Do(() => _clrI?.Invoke(t));
         internal static void ClrRange(int t) => Do(() => _clrR?.Invoke(t));
         internal static void ClrSpotAngle(int t) => Do(() => _clrA?.Invoke(t));
+        internal static void OvAir(int t, float v) => Do(() => _ovAir?.Invoke(t, v));
+        internal static void OvInterference(int t, float v) => Do(() => _ovNoise?.Invoke(t, v));
         internal static void ClrColor(int t) => Do(() => _clrC?.Invoke(t));
         internal static void EndOverride(int t) => Do(() => _endOverride?.Invoke(t));
 
@@ -388,6 +391,8 @@ namespace TightBeam.Api
                 _cut = G<Action<float>>(t, "Cut");
                 _restrike = G<Action>(t, "Restrike");
                 _isCut = G<Func<bool>>(t, "IsCut");
+                _ovAir = G<Action<int, float>>(t, "OvAir");
+                _ovNoise = G<Action<int, float>>(t, "OvInterference");
 
                 // Gate on a v1 field. Keying this on a v2 field would make this shim refuse to bind to a v1 host
                 // and silently break every consumer that ships against an older TightBeam.
@@ -488,6 +493,14 @@ namespace TightBeam.Api
         /// <param name="b">Blue, 0 to 1.</param>
         /// <param name="a">Alpha, 0 to 1. The default is 1.</param>
         public OverrideHandle SetColor(float r, float g, float b, float a = 1f) { Beam.OvColor(_token, r, g, b, a); return this; }
+        /// <summary>Thickens the air, so the cone of light and the dust in it show more. Weather adds to it.</summary>
+        /// <param name="v01">0 for ordinary air to 1 for heavy haze. The highest value of all mods counts. The player can switch the effect off.</param>
+        public OverrideHandle SetAir(float v01) { Beam.OvAir(_token, v01); return this; }
+        /// <summary>Makes the beam crackle in short bursts at irregular intervals. Only the local player sees and hears it.</summary>
+        /// <param name="v01">0 for calm to 1 for constant trouble: higher values bring more, longer and deeper bursts. The highest value of all mods counts.</param>
+        public OverrideHandle SetInterference(float v01) { Beam.OvInterference(_token, v01); return this; }
+        public OverrideHandle ClearAir() { Beam.OvAir(_token, 0f); return this; }
+        public OverrideHandle ClearInterference() { Beam.OvInterference(_token, 0f); return this; }
         public OverrideHandle ClearIntensity() { Beam.ClrIntensity(_token); return this; }
         public OverrideHandle ClearRange() { Beam.ClrRange(_token); return this; }
         public OverrideHandle ClearSpotAngle() { Beam.ClrSpotAngle(_token); return this; }

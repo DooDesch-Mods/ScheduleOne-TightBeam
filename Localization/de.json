@@ -21,5 +21,14 @@
   "Smoothing on another player's beam aim. The game replicates their camera about 10x/sec, so without this the cone steps visibly.": "Glättung der Zielrichtung fremder Strahlen. Das Spiel überträgt die Kamera anderer etwa 10x/sec, ohne Glättung ruckelt der Kegel sichtbar.",
   "Turn off another player's vanilla flashlight lights while their TightBeam cone is shown, so you never see both at once.": "Schaltet die Vanilla-Taschenlampenlichter anderer Spieler aus, solange ihr TightBeam-Kegel angezeigt wird, sodass du nie beide siehst.",
   "Also draw a cone for players who do not have TightBeam, using your own default settings. Turn off to leave their vanilla flashlight alone.": "Zeichne auch einen Kegel für Spieler ohne TightBeam, mit deinen eigenen Standardeinstellungen. Ausschalten lässt deren Vanilla-Taschenlampe unberührt.",
-  "Share your beam's shape, colour and effects with the other players, so they see your flashlight the way you do.": "Teile Form, Farbe und Effekte deines Strahls mit den anderen Spielern, damit sie deine Taschenlampe so sehen, wie du sie siehst."
+  "Share your beam's shape, colour and effects with the other players, so they see your flashlight the way you do.": "Teile Form, Farbe und Effekte deines Strahls mit den anderen Spielern, damit sie deine Taschenlampe so sehen, wie du sie siehst.",
+  "Hold the phone up in front of you while its light is on and your hands are free.": "Halte das Handy vor dich, solange sein Licht an ist und deine Hände frei sind.",
+  "The Flashlight item throws the TightBeam cone too, and the flashlight key switches it on and off while you hold it.": "Auch der Gegenstand Taschenlampe wirft den TightBeam-Kegel, und die Taschenlampen-Taste schaltet ihn ein und aus, solange du ihn hältst.",
+  "Give the light the pattern of its lens: even for the phone, a hot core with rings for the Flashlight item.": "Gibt dem Licht das Muster seiner Linse: gleichmäßig beim Handy, heller Kern mit Ringen beim Gegenstand Taschenlampe.",
+  "Let the beam trail your view slightly and bob while you walk.": "Lässt den Strahl deinem Blick leicht nachziehen und beim Gehen mitwippen.",
+  "Visible cone of light in the air. 0 = off, 1 = light on the graphics card, 2 = full.": "Sichtbarer Lichtkegel in der Luft. 0 = aus, 1 = schont die Grafikkarte, 2 = voll.",
+  "How strong the cone of light and the dust are (0-3).": "Wie stark Lichtkegel und Staub sind (0-3).",
+  "Dust drifting through the beam.": "Staub, der durch den Strahl schwebt.",
+  "Sounds of the flashlight: switch, crackling, failure, hits. They follow the game's effects volume.": "Töne der Taschenlampe: Schalter, Knistern, Ausfall, Schläge. Sie folgen der Effektlautstärke des Spiels.",
+  "While another mod makes your flashlight fail, the flashlight key hits it until it works again.": "Lässt eine andere Mod deine Taschenlampe ausfallen, schlägt die Taschenlampen-Taste drauf, bis sie wieder geht."
 }

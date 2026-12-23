@@ -69,6 +69,12 @@ namespace TightBeam.Lighting
             public int Rig = -1;
             public bool Selected;
             public float Dist2;
+
+            public float Way;          // metres to the first wall in the beam, for the cone in the air
+            public float NextWay;
+            public bool LampOff;       // holds a Flashlight item that is switched off
+
+            public LampKind Source => HasPost ? Post.Source : LampKind.Phone;
         }
 
         private const float RosterInterval = 0.2f;
@@ -88,6 +94,8 @@ namespace TightBeam.Lighting
 
         private static GameObject[] _rigGo;
         private static Light[] _rigLight;
+        private static BeamAir[] _rigAir;
+        private static Texture2D[] _rigLens;
         private static Entry[] _winners;
         private static int _winnerCount;
         private static float _nextRoster, _nextSelect;
@@ -137,6 +145,7 @@ namespace TightBeam.Lighting
                 return;
             }
 
+            BeamAssets.Load();
             Camera cam = Camera.main;
             if (cam == null) { if (evaluate) Evaluate(); ReleaseAll(); return; }
             if (_entries.Count == 0) { ReleaseAll(); CandidateCount = 0; return; }
@@ -145,6 +154,7 @@ namespace TightBeam.Lighting
             if (evaluate) { Evaluate(); Select(cam, cap); }
 
             // Per frame, only the handful that won: their pose has to keep up with the camera.
+            AirDensityFor(cam, dt);
             int shadowBudget = TightBeamPreferences.RemoteShadowNearest;
             for (int k = 0; k < _winnerCount; k++)
             {
@@ -155,6 +165,12 @@ namespace TightBeam.Lighting
                 Render(e, k, k < shadowBudget, dt);
             }
             ActiveCount = _winnerCount;
+        }
+
+        // The local beam keeps the air up to date while it is on; the others need it when it is off.
+        private static void AirDensityFor(Camera cam, float dt)
+        {
+            if (_winnerCount > 0 && !FlashlightController.Instance.BeamLit) AirDensity.Tick(cam.transform.position, dt);
         }
 
         /// <summary>Take everyone's posted beam and work out who is lit. This is what the mod API reports, so it runs
@@ -185,7 +201,12 @@ namespace TightBeam.Lighting
                 Entry e = _entries[i];
                 e.Selected = false;
 
-                if (!e.Lit) { Release(e); continue; }
+                if (!e.Lit)
+                {
+                    // The game shows the item of another player as shining for as long as they hold it.
+                    if (e.LampOff) { ReleaseRig(e); Suppress(e); } else Release(e);
+                    continue;
+                }
                 if (!e.HasPost && !TightBeamPreferences.RemoteBeamsForUnmoddedPlayers) { Release(e); continue; }
                 if (!ResolveAnchor(e)) { Release(e); continue; }
 
@@ -359,7 +380,10 @@ namespace TightBeam.Lighting
                 bool vanilla = tpf != null && tpf.gameObject.activeSelf;
                 if (vanilla != e.LastVanillaActive) { e.LastVanillaActive = vanilla; e.SawVanillaTransition = true; }
 
-                bool on = e.SawVanillaTransition || !e.HasPost ? vanilla : e.Post.On;
+                // The game only replicates the phone lamp. The switch of the Flashlight item is known from its owner alone.
+                bool torch = e.HasPost && e.Post.Source == LampKind.Torch;
+                bool on = torch ? e.Post.On : e.SawVanillaTransition || !e.HasPost ? vanilla : e.Post.On;
+                e.LampOff = torch && !on;
                 return on && !e.Owner.IsInVehicle;
             }
             catch (Exception ex) { Diag.Warn("remote.is-lit", ex); return false; }
@@ -487,7 +511,11 @@ namespace TightBeam.Lighting
             go.transform.position = e.Pos + e.Rot * HandOffset;
             go.transform.rotation = e.Rot;
 
-            li.intensity = Mathf.Max(0f, e.Intensity * e.FxMul);
+            float shown = Mathf.Max(0f, e.Intensity * e.FxMul);
+            LampKind source = e.Source;
+            Texture2D lens = TightBeamPreferences.LensPattern ? BeamAssets.Lens(source) : null;
+            if (!ReferenceEquals(lens, _rigLens[slot])) { _rigLens[slot] = lens; li.cookie = lens; }
+            li.intensity = lens != null ? shown * BeamAssets.Gain(source) : shown;
             li.range = Mathf.Clamp(e.Range, 2f, 60f);
             li.spotAngle = Mathf.Clamp(e.Angle, 8f, 90f);
             li.innerSpotAngle = li.spotAngle * 0.6f;
@@ -495,6 +523,19 @@ namespace TightBeam.Lighting
             li.shadows = shadows ? LightShadows.Soft : LightShadows.None;
             if (!go.activeSelf) go.SetActive(true);
             li.enabled = true;
+
+            var air = _rigAir[slot];
+            if (air != null)
+            {
+                Vector3 at = go.transform.position;
+                if (Time.time >= e.NextWay)
+                {
+                    e.NextWay = Time.time + 0.1f;
+                    e.Way = Physics.Raycast(at, e.Rot * Vector3.forward, out RaycastHit hit, li.range) ? hit.distance + 0.5f : li.range;
+                }
+                air.Draw(at, e.Rot, li.spotAngle, li.range, e.Color, shown, source,
+                         TightBeamPreferences.AirStrength * (1f + AirDensity.Weather), e.Way);
+            }
 
             Suppress(e);
         }
@@ -573,8 +614,10 @@ namespace TightBeam.Lighting
             // switched off by the sweep in Select, which is cheaper than rebuilding them whenever the setting moves.
             var go = new GameObject[cap];
             var li = new Light[cap];
+            var air = new BeamAir[cap];
+            var lens = new Texture2D[cap];
             int carry = _rigGo != null ? _rigGo.Length : 0;
-            for (int i = 0; i < carry; i++) { go[i] = _rigGo[i]; li[i] = _rigLight[i]; }
+            for (int i = 0; i < carry; i++) { go[i] = _rigGo[i]; li[i] = _rigLight[i]; air[i] = _rigAir[i]; lens[i] = _rigLens[i]; }
 
             for (int i = carry; i < cap; i++)
             {
@@ -588,13 +631,15 @@ namespace TightBeam.Lighting
                 li[i].shadowNormalBias = 0.4f;
                 li[i].enabled = false;
                 go[i].SetActive(false);
+                air[i] = BeamAir.Create("TightBeamRemoteAir" + i, dust: false);
             }
-            _rigGo = go; _rigLight = li; _winners = new Entry[cap];
+            _rigGo = go; _rigLight = li; _rigAir = air; _rigLens = lens; _winners = new Entry[cap];
         }
 
         private static void SetRigActive(int slot, bool on)
         {
             if (_rigGo == null || slot < 0 || slot >= _rigGo.Length) return;
+            if (!on) _rigAir[slot]?.Hide();
             if (_rigGo[slot] == null) return;
             if (_rigLight[slot] != null) _rigLight[slot].enabled = on;
             if (_rigGo[slot].activeSelf != on) _rigGo[slot].SetActive(on);
@@ -682,9 +727,14 @@ namespace TightBeam.Lighting
 
         private static void Release(Entry e)
         {
+            ReleaseRig(e);
+            Restore(e);
+        }
+
+        private static void ReleaseRig(Entry e)
+        {
             e.Rig = -1;
             e.Selected = false;
-            Restore(e);
             e.PoseInit = false;
             e.ParamsInit = false;
         }

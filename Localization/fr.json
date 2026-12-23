@@ -21,5 +21,14 @@
   "Smoothing on another player's beam aim. The game replicates their camera about 10x/sec, so without this the cone steps visibly.": "Lissage de la visée du faisceau d'un autre joueur. Le jeu réplique sa caméra environ 10x/sec, sans lissage le cône saute visiblement.",
   "Turn off another player's vanilla flashlight lights while their TightBeam cone is shown, so you never see both at once.": "Éteint les lampes vanilla des autres joueurs pendant l'affichage de leur cône TightBeam, pour ne jamais voir les deux.",
   "Also draw a cone for players who do not have TightBeam, using your own default settings. Turn off to leave their vanilla flashlight alone.": "Dessine aussi un cône pour les joueurs sans TightBeam, avec tes propres réglages par défaut. Désactiver laisse leur lampe vanilla intacte.",
-  "Share your beam's shape, colour and effects with the other players, so they see your flashlight the way you do.": "Partage la forme, la couleur et les effets de ton faisceau avec les autres joueurs, pour qu'ils voient ta lampe comme toi."
+  "Share your beam's shape, colour and effects with the other players, so they see your flashlight the way you do.": "Partage la forme, la couleur et les effets de ton faisceau avec les autres joueurs, pour qu'ils voient ta lampe comme toi.",
+  "Hold the phone up in front of you while its light is on and your hands are free.": "Tenez le téléphone devant vous tant que sa lampe est allumée et que vous avez les mains libres.",
+  "The Flashlight item throws the TightBeam cone too, and the flashlight key switches it on and off while you hold it.": "L'objet lampe torche projette aussi le cône de TightBeam, et la touche de la lampe l'allume et l'éteint tant que vous le tenez.",
+  "Give the light the pattern of its lens: even for the phone, a hot core with rings for the Flashlight item.": "Donne à la lumière le motif de sa lentille : uniforme pour le téléphone, cœur vif avec anneaux pour l'objet lampe torche.",
+  "Let the beam trail your view slightly and bob while you walk.": "Le faisceau suit votre regard avec un léger retard et oscille quand vous marchez.",
+  "Visible cone of light in the air. 0 = off, 1 = light on the graphics card, 2 = full.": "Cône de lumière visible dans l'air. 0 = désactivé, 1 = léger pour la carte graphique, 2 = complet.",
+  "How strong the cone of light and the dust are (0-3).": "Intensité du cône de lumière et de la poussière (0-3).",
+  "Dust drifting through the beam.": "Poussière qui flotte dans le faisceau.",
+  "Sounds of the flashlight: switch, crackling, failure, hits. They follow the game's effects volume.": "Sons de la lampe : interrupteur, grésillement, panne, coups. Ils suivent le volume des effets du jeu.",
+  "While another mod makes your flashlight fail, the flashlight key hits it until it works again.": "Quand un autre mod fait tomber votre lampe en panne, la touche de la lampe tape dessus jusqu'à ce qu'elle remarche."
 }

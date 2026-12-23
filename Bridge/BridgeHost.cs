@@ -69,6 +69,8 @@ namespace TightBeam.Bridge
             FlashlightBridge.Cut = s => c.Cut(s);
             FlashlightBridge.Restrike = () => c.Restrike();
             FlashlightBridge.IsCut = () => c.IsCut;
+            FlashlightBridge.OvAir = (tok, v) => c.OverrideAir(tok, v);
+            FlashlightBridge.OvInterference = (tok, v) => c.OverrideInterference(tok, v);
         }
     }
 }

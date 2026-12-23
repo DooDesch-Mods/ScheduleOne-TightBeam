@@ -236,6 +236,52 @@ def main():
     r.check("pose answers with intensity 0 while cut", v.get("read") == 1 and v.get("intensity") == 0 and v.get("cut") == 1, d)
     v, d = values(r.cmd("tbfault restrike", wait=2.2), "tbfault restrike:")
     r.check("restrike ends the cut", bool(v) and v["last"] > 0.98 and v["cut"] == 0, d)
+    # Hitting the device ends a cut without an end. The key press goes through the game's own input system.
+    r.cmd("tbfault cut 0", wait=1.5)
+    presses, last = 0, {}
+    while presses < 6:
+        last, d = values(r.cmd("tbkey", wait=0.7), "tbkey:")
+        presses += 1
+        if not last or last.get("cut") == 0:
+            break
+    r.check("2 to 4 presses of the lamp key bring a cut beam back", last.get("cut") == 0 and 2 <= presses <= 4, "presses=%d %s" % (presses, d))
+    time.sleep(1.0)
+    s, _ = r.status()
+    r.check("hitting never switches the lamp off", s.get("on") == "True", "on=%s" % s.get("on"))
+    v, d = values(r.cmd("tbkey", wait=0.7), "tbkey:")
+    r.check("without a fault the lamp key switches off", v.get("on") == 0, d)
+    v, d = values(r.cmd("tbkey", wait=0.7), "tbkey:")
+    r.check("and on again", v.get("on") == 1, d)
+
+    # The devices.
+    r.cmd("tbitem 0", wait=1.5)
+    lamp = lambda: values(r.cmd("tblamp"), "tblamp:")
+    text = lambda d: re.search(r"source=(\w+)", d).group(1) if "source=" in d else "?"
+    v, d = lamp()
+    r.check("with free hands the phone is held up, with its lens pattern", text(d) == "Phone" and v.get("raised", 0) > 0.95 and v.get("pattern") == 1, d)
+    r.check("the air carries light", v.get("air", 0) >= 1, d)
+    r.cmd("give flashlight 1", wait=1.5)
+    r.cmd("tbitem 1", wait=1.5)
+    v, d = lamp()
+    r.check("the Flashlight item takes over", text(d) == "Torch" and v.get("on") == 1 and v.get("raised") == 0 and v.get("power") == 1, d)
+    v, d = values(r.cmd("tbkey", wait=0.9), "tbkey:")
+    v, d = lamp()
+    r.check("the lamp key switches the item off", text(d) == "Torch" and v.get("on") == 0 and v.get("light") == 0, d)
+    r.cmd("tbkey", wait=0.9)
+    v, d = lamp()
+    r.check("and on again with its light", v.get("on") == 1 and v.get("light", 0) > 0, d)
+    r.cmd("tbitem 0", wait=1.5)
+    v, d = lamp()
+    r.check("putting the item away brings the phone back in its own state", text(d) == "Phone" and v.get("on") == 1, d)
+    r.cmd("tbair 1", wait=0.6)
+    thick, d = lamp()
+    r.cmd("tbair 0", wait=0.6)
+    r.check("a mod can thicken the air", thick.get("air", 0) >= v.get("air", 9) + 2.9, d)
+    out = r.cmd("tbnoise 1", wait=6.0)
+    bursts = sum(1 for l in out if "sound crackle" in l)
+    out = r.cmd("tbnoise 0", wait=4.0)
+    r.check("interference crackles and stops", bursts >= 3 and sum(1 for l in out if "sound crackle" in l) <= 1, "%d bursts in 6 s" % bursts)
+
     v, d = values(r.cmd("tbwire"), "tbwire")
     r.check("co-op notice carries faults and stays readable for older and newer versions",
             v.get("full") == 1 and v.get("old") == 1 and v.get("future") == 1 and v.get("chars", 999) <= v.get("limit", 0), d)

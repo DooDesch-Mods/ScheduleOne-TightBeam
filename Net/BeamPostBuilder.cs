@@ -50,6 +50,7 @@ namespace TightBeam.Net
                 FaultStrength = _faultStrength,
                 FaultSeconds = _faultSeconds,
                 FaultSeed = _faultSeed,
+                Source = LampSource.Kind,
             };
         }
 
