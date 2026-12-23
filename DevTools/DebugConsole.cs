@@ -34,6 +34,7 @@ namespace TightBeam.DevTools
             new[] { "tbpose", "log what another mod reads from the beam: position, direction, angle, range, shown intensity, colour, cut state", "tbpose" },
             new[] { "tblamp", "log the device in use, the held phone, the air and the current cut", "tblamp" },
             new[] { "tbkey", "press the game's flashlight key through its input system", "tbkey" },
+            new[] { "tbother", "switch the phone lamp the way another mod does, during a cut, and check that it switched", "tbother" },
             new[] { "tbitem", "take the Flashlight item from the hotbar into the hand, or put everything away with 0", "tbitem 1" },
             new[] { "tbair", "thicken the air as another mod would, 0-1", "tbair 1" },
             new[] { "tbnoise", "disturb the beam as another mod would, 0-1", "tbnoise 0.6" },
@@ -130,6 +131,20 @@ namespace TightBeam.DevTools
                 case "tbkey":
                     MelonLoader.MelonCoroutines.Start(PressLampKey(c));
                     break;
+                case "tbother":
+                {
+                    var phone = Il2CppScheduleOne.DevUtilities.PlayerSingleton<Il2CppScheduleOne.UI.Phone.Phone>.Instance;
+                    c.Cut(5f);
+                    bool was = phone.FlashlightOn;
+                    string before = c.LampReport();
+                    phone.ToggleFlashlight();
+                    bool flipped = phone.FlashlightOn != was;
+                    phone.ToggleFlashlight();
+                    bool same = c.LampReport() == before;
+                    c.Restrike();
+                    Core.Log.Msg($"[Debug] tbother: cutflip={(flipped ? 1 : 0)} back={(phone.FlashlightOn == was ? 1 : 0)} itemsame={(same ? 1 : 0)}");
+                    break;
+                }
                 case "tbitem":
                     TakeItem(parts.Length < 2 || parts[1] != "0");
                     break;

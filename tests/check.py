@@ -253,6 +253,10 @@ def main():
     v, d = values(r.cmd("tbkey", wait=0.7), "tbkey:")
     r.check("and on again", v.get("on") == 1, d)
 
+    # Another mod that switches the phone through the game's method must reach the phone, not the hit or the item.
+    v, d = values(r.cmd("tbother", wait=1.0), "tbother:")
+    r.check("another mod can still switch the phone lamp", v.get("cutflip") == 1 and v.get("itemsame") == 1, d)
+
     # The devices.
     r.cmd("tbitem 0", wait=1.5)
     lamp = lambda: values(r.cmd("tblamp"), "tblamp:")

@@ -147,8 +147,9 @@
       <HintPath>$(MelonLoaderPath)/UnityEngine.Il2CppAssetBundleManager.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <!-- Input System: Debug builds only read and queue mouse-wheel events with it (tbwheel, tbwheellog). -->
-    <Reference Include="Unity.InputSystem" Condition="'$(Configuration)' == 'Debug'">
+    <!-- Input System: tells a press of the lamp key from another mod switching the phone. Debug builds also queue
+         events with it (tbwheel, tbwheellog, tbkey). -->
+    <Reference Include="Unity.InputSystem">
       <HintPath>$(GameManagedPath)/Unity.InputSystem.dll</HintPath>
       <Private>false</Private>
     </Reference>
