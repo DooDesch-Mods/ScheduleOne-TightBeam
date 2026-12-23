@@ -17,8 +17,8 @@ import time
 
 from check import Run
 
-DOER = (-67.0, -1.4, -37.8)      # sidewalk by the canal, across from a wall
-WATCHER = (-70.0, -1.4, -37.8)
+DOER = (106.5, 1.5, 48.5)      # sidewalk, looking at a brick wall
+WATCHER = (110.5, 1.5, 50.0)
 
 
 def seen(r):
@@ -43,7 +43,7 @@ def wait_for(r, test, seconds=8.0):
 def view():
     """A free camera behind the watched player: a beam out of view is not drawn at all."""
     x, y, z = DOER
-    return {"eye": [x - 3.5, y + 1.9, z - 3.5], "target": [x + 1.0, y + 1.2, z + 1.0], "hideHud": True}
+    return {"eye": [x + 2.6, y + 0.9, z + 2.2], "target": [x - 0.4, y + 0.1, z - 2.5], "hideHud": True}
 
 
 def picture(r, out, name):
@@ -60,8 +60,8 @@ def place(r, spot, yaw):
 
 
 def pair(name, doer, viewer, out):
-    place(doer, DOER, 45)
-    place(viewer, WATCHER, 90)
+    place(doer, DOER, 180)
+    place(viewer, WATCHER, 180)
     time.sleep(2.0)
     print("places: doer %s, viewer %s" % tuple(p.g.world("player_position", {}, 5000)["result"]["position"] for p in (doer, viewer)), flush=True)
     viewer.g.world("camera_set", view(), 8000)
@@ -75,6 +75,15 @@ def pair(name, doer, viewer, out):
     viewer.check(name + ": with its lens pattern and a cone in the air", v.get("pattern") == 1 and v.get("cone") == 1, v)
     picture(viewer, out, name + "-phone")
     phone_light = v.get("light", 0)
+    was = [v.get(k, 1) for k in "rgb"]
+    doer.cmd("tbcolor 1 0.3 0.2")
+    ok, v = wait_for(viewer, lambda s: s["r"] > 0.95 and s["b"] < 0.25)
+    viewer.check(name + ": a new colour is seen", ok, v)
+    doer.cmd("tbcolor %.2f %.2f %.2f" % tuple(was))
+    doer.cmd("tbfocus 0.1")
+    ok, v = wait_for(viewer, lambda s: s["angle"] < 25)
+    viewer.check(name + ": and a narrower focus", ok, v)
+    doer.cmd("tbfocus 0.6")
 
     doer.cmd("tbfault cut 0")
     ok, v = wait_for(viewer, lambda s: s["light"] < 0.05 * phone_light)
@@ -83,12 +92,11 @@ def pair(name, doer, viewer, out):
     ok, v = wait_for(viewer, lambda s: s["light"] > 0.95 * phone_light)
     viewer.check(name + ": and coming back", ok, v)
 
-    doer.cmd("give flashlight 1", wait=1.5)
     doer.cmd("tbitem 1", wait=1.0)
     ok, v = wait_for(viewer, lambda s: s["source"] == "Torch" and s["drawn"] == 1 and s["light"] > 0)
     viewer.check(name + ": the Flashlight item's beam is seen", ok, v)
-    viewer.check(name + ": it is warmer than white, with pattern and cone",
-                 v.get("b", 1) < v.get("r", 0) and v.get("pattern") == 1 and v.get("cone") == 1, v)
+    viewer.check(name + ": it is stronger than the phone, with pattern and cone",
+                 v.get("light", 0) > 1.5 * phone_light and v.get("pattern") == 1 and v.get("cone") == 1, v)
     picture(viewer, out, name + "-torch")
     doer.cmd("tbkey", wait=0.9)
     ok, v = wait_for(viewer, lambda s: s["drawn"] == 0)
@@ -102,6 +110,16 @@ def pair(name, doer, viewer, out):
     viewer.g.world("camera_release", {}, 8000)
 
 
+def finish_intro(r, seconds=240):
+    """A player without a character stands in the intro, away from where the others see them."""
+    end = time.time() + seconds
+    while time.time() < end:
+        if any("tbintro: finished" in l for l in r.cmd("tbintro", wait=2.0)):
+            time.sleep(3)
+            return True
+    return False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", required=True)
@@ -112,6 +130,7 @@ def main():
     host, client = Run(a.host), Run(a.client)
     host.cmd("setpoliceignoreplayers true")
     host.g.world("set_time", {"time": 2330}, 8000)
+    client.check("the client has a character", finish_intro(client), "")
     pair("client seen by host", client, host, a.out)
     pair("host seen by client", host, client, a.out)
     for run in (host, client):

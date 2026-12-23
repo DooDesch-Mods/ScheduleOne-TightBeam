@@ -38,6 +38,8 @@ namespace TightBeam.DevTools
             new[] { "tbwalk", "walk and turn evenly, for filming: metres per second, degrees per second, seconds", "tbwalk 2 15 4" },
             new[] { "tbremote", "log how each other player's light is drawn here", "tbremote" },
             new[] { "tbitem", "take the Flashlight item from the hotbar into the hand, or put everything away with 0", "tbitem 1" },
+            new[] { "tbintro", "finish the character editor a new co-op player starts in", "tbintro" },
+            new[] { "tbcolor", "set the beam colour for this session, red green blue 0-1", "tbcolor 1 0.3 0.2" },
             new[] { "tbair", "thicken the air as another mod would, 0-1", "tbair 1" },
             new[] { "tbnoise", "disturb the beam as another mod would, 0-1", "tbnoise 0.6" },
             new[] { "tbtune", "set a look value for this session: density, dust, dustsize, structure, forward, gap, px, py, pz, rx, ry, rz", "tbtune density 0.003" },
@@ -156,6 +158,13 @@ namespace TightBeam.DevTools
                     break;
                 case "tbitem":
                     TakeItem(parts.Length < 2 || parts[1] != "0");
+                    break;
+                case "tbintro":
+                    FinishIntro();
+                    break;
+                case "tbcolor":
+                    c.SetColor(new Color(Arg(parts, 1, 1f), Arg(parts, 2, 1f), Arg(parts, 3, 1f)));
+                    Core.Log.Msg("[Debug] tbcolor: set");
                     break;
                 case "tbair":
                 case "tbnoise":
@@ -639,6 +648,16 @@ namespace TightBeam.DevTools
             catch (Exception e) { Core.Log.Error("[Debug] tbkey: " + e); return false; }
         }
 
+        private static void FinishIntro()
+        {
+            var editor = Il2CppScheduleOne.DevUtilities.Singleton<Il2CppScheduleOne.CharacterCreator.CharacterCreator>.Instance;
+            var player = Il2CppScheduleOne.PlayerScripts.Player.Local;
+            if (player != null && player._hasCompletedIntro) { Core.Log.Msg("[Debug] tbintro: finished"); return; }
+            if (editor == null || !editor.IsOpen) { Core.Log.Msg("[Debug] tbintro: waiting for the editor"); return; }
+            editor.Done();
+            Core.Log.Msg("[Debug] tbintro: editor closed");
+        }
+
         private static void TakeItem(bool take)
         {
             var inv = Il2CppScheduleOne.DevUtilities.PlayerSingleton<Il2CppScheduleOne.PlayerScripts.PlayerInventory>.Instance;
@@ -648,15 +667,24 @@ namespace TightBeam.DevTools
                 inv.EquippedSlotIndex = -1;
             }
             if (!take) { Core.Log.Msg("[Debug] tbitem: hands free"); return; }
+            if (EquipFlashlight(inv)) return;
+            // The game runs its own "give" for the host alone.
+            var one = Il2CppScheduleOne.Registry.GetItem("flashlight")?.GetDefaultInstance();
+            if (one != null && inv.CanItemFitInInventory(one)) inv.AddItemToInventory(one);
+            if (!EquipFlashlight(inv)) Core.Log.Warning("[Debug] tbitem: no flashlight in the hotbar and no room for one");
+        }
+
+        private static bool EquipFlashlight(Il2CppScheduleOne.PlayerScripts.PlayerInventory inv)
+        {
             for (int i = 0; i < inv.hotbarSlots.Count; i++)
             {
                 var item = inv.hotbarSlots[i].ItemInstance;
                 if (item == null || item.ID != "flashlight") continue;
                 inv.Equip(inv.hotbarSlots[i]);
                 Core.Log.Msg($"[Debug] tbitem: flashlight from slot {i}");
-                return;
+                return true;
             }
-            Core.Log.Warning("[Debug] tbitem: no flashlight in the hotbar, run: give flashlight");
+            return false;
         }
 
         private static void Pose(FlashlightController c)
