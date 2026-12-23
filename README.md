@@ -71,6 +71,8 @@ On/off uses your game's own flashlight key; the focus modifier is rebindable in 
 | Same place, same key: the game's light next to TightBeam. | The phone's cool light and the Flashlight item's warm one. |
 | ![Wide and narrow](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/wide-vs-narrow.jpg) | ![Rain](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/rain.jpg) |
 | ALT + mouse wheel: wide flood or narrow throw. | Rain and fog make the beam thicker. |
+| ![A friend's flashlight in co-op](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/coop.jpg) | ![Street at night](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/street.jpg) |
+| A friend's flashlight in co-op. | The Flashlight item on the street at night. |
 
 ## Requirements
 
