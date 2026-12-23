@@ -23,6 +23,14 @@
 - **A beam you can aim and shape.** Hold **ALT + mouse wheel** to slide a single Focus axis: the wide
   end is a short, broad flood right in front of you; the narrow end is a tight cone that throws far.
   Range and cone angle both follow the focus, so you get real control without ever washing out the map.
+- **You hold the light.** With free hands you hold your phone up, and the beam comes out of its back. With something
+  else in your hand the light stays on, just without the phone in view.
+- **The Flashlight item works too.** The one from the hardware stores gets its own beam: warmer, with a hot centre and
+  lens rings, just as strong as the phone. Your flashlight key flips its switch, with a click.
+- **A beam you can see.** A faint cone and drifting dust hang in the air, thicker in rain and fog.
+- **It moves with you.** The beam trails your view a little and bobs while you walk.
+- **It can fail, but never by itself.** Other mods can make the light crackle or die. Press your flashlight key to hit
+  it: 2 to 4 hits bring it back. There is no battery.
 - **Step-by-step focus.** Every wheel notch moves the focus by one step, however fast you scroll. The
   displayed beam eases in smoothly instead of popping.
 - **Fixed, sane brightness.** The beam holds a sensible brightness within a hard floor and ceiling - no
@@ -49,7 +57,8 @@
 
 | Input | Action |
 |---|---|
-| Flashlight key (your game bind) | Toggle the flashlight on/off |
+| Flashlight key (your game bind) | Toggle the phone light, or the Flashlight item while you hold it |
+| Flashlight key while the beam is cut | Hit the flashlight |
 | `ALT` + mouse wheel | Focus: wide near-flood to tight far-throw |
 
 On/off uses your game's own flashlight key; the focus modifier is rebindable in TightBeam's config.
@@ -104,6 +113,15 @@ Settings live in `UserData/MelonPreferences.cfg` under `[TightBeam]`. Highlights
 | `AngleWide` / `AngleNarrow` | `66` / `16` | Cone angle (deg) at each focus extreme. |
 | `ColorHex` | `#E6F2FF` | Beam colour (cool white). |
 | `CastShadows` | `true` | Soft shadows (turn off on low-end machines). |
+| `PhoneInHand` | `true` | Show the phone in your hand while its light is on. |
+| `TorchItem` | `true` | Give the Flashlight item its own TightBeam beam. |
+| `LensPattern` | `true` | Lens pattern in the light. |
+| `BeamSway` | `true` | Beam trails your view and bobs while you walk. |
+| `AirQuality` | `2` | Visible beam in the air: `0` off, `1` light, `2` full. |
+| `AirStrength` | `1` | How visible the beam is in the air. |
+| `Dust` | `true` | Dust drifting through the beam. |
+| `Sounds` | `true` | Clicks, crackles and hits. They follow the game's effects volume. |
+| `HitToFix` | `true` | The flashlight key hits the device while the beam is cut. |
 
 There are more fine-tuning knobs for the focus feel (step size, easing) in the same
 section if you want to dial it in. Editing the file takes effect on the next launch.
@@ -111,7 +129,8 @@ section if you want to dial it in. Editing the file takes effect on the next lau
 ## For modders
 
 TightBeam exposes a small cross-mod control API so your mod can drive the player's flashlight - on/off,
-brightness, range, colour, plus Blink/Flicker/Pulse and scoped per-field overrides. Every call is a safe
+brightness, range, colour, plus Blink/Flicker/Pulse, electrical faults (Sag/Surge/Cut), thicker air, interference and
+scoped per-field overrides. It can also read where the beam points. Every call is a safe
 no-op when TightBeam is not installed, so you can ship it with no hard dependency.
 
 **Full reference: the [TightBeam Wiki](https://docs.doodesch.de/mods/tightbeam/)** - see the
