@@ -214,6 +214,32 @@ def main():
         errors = [l for l in out if re.search(r"\[ERROR\]|Exception", l)]
         r.check("tbfx %s logs no error" % fx, not errors, errors[0] if errors else "")
 
+    # What another mod reads, and the electrical faults. Values are shares of the resting intensity.
+    def values(out, word):
+        line = next((l for l in out if "[Debug] " + word in l and "=" in l), None)
+        if not line:
+            return {}, "no %s line" % word
+        body = line.split("[Debug] ", 1)[1]
+        return {k: float(v) for k, v in re.findall(r"(\w+)=(-?[0-9.]+)", body)}, body
+
+    v, d = values(r.cmd("tbpose"), "tbpose")
+    r.check("pose readable while on", v.get("read") == 1 and abs(v.get("dirlen", 0) - 1) < 0.01 and v.get("intensity", 0) > 0, d)
+    v, d = values(r.cmd("tbfault sag 1", wait=3.0), "tbfault sag:")
+    r.check("sag drops the beam and brings it back", bool(v) and v["min"] < 0.35 and v["max"] <= 1.01 and v["last"] > 0.98, d)
+    v, d = values(r.cmd("tbfault surge 1", wait=3.5), "tbfault surge:")
+    r.check("surge flares, flickers and settles", bool(v) and v["max"] > 1.4 and v["min"] < 0.9 and v["last"] > 0.98, d)
+    v, d = values(r.cmd("tbfault cut 2", wait=4.2), "tbfault cut:")
+    r.check("cut goes dark for its time and strikes again", bool(v) and 1.7 < v["dark"] < 2.6 and v["last"] > 0.98 and v["cut"] == 0, d)
+    v, d = values(r.cmd("tbfault cut 0", wait=2.0), "tbfault cut:")
+    r.check("cut without an end stays dark", bool(v) and v["last"] < 0.02 and v["cut"] == 1, d)
+    v, d = values(r.cmd("tbpose"), "tbpose")
+    r.check("pose answers with intensity 0 while cut", v.get("read") == 1 and v.get("intensity") == 0 and v.get("cut") == 1, d)
+    v, d = values(r.cmd("tbfault restrike", wait=2.2), "tbfault restrike:")
+    r.check("restrike ends the cut", bool(v) and v["last"] > 0.98 and v["cut"] == 0, d)
+    v, d = values(r.cmd("tbwire"), "tbwire")
+    r.check("co-op notice carries faults and stays readable for older and newer versions",
+            v.get("full") == 1 and v.get("old") == 1 and v.get("future") == 1 and v.get("chars", 999) <= v.get("limit", 0), d)
+
     # The game's own flashlight light must never be lit while TightBeam runs, not even in the frame the lamp
     # switches on. 10 on/off cycles of 20 frames each, sampled after TightBeam's LateUpdate.
     out = r.cmd("tbflashprobe 10", wait=15.0)
@@ -225,6 +251,8 @@ def main():
     r.cmd("tboff", wait=1.5)
     s, _ = r.status()
     r.check("tboff switches the flashlight off", s.get("on") == "False", "on=%s" % s.get("on"))
+    v, d = values(r.cmd("tbpose"), "tbpose")
+    r.check("pose not readable while off", v.get("read") == 0, d)
     r.check("no contained failures", s.get("failures") == "no contained failures", s.get("failures"))
 
     sys.exit(r.summary())

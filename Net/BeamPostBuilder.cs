@@ -12,6 +12,9 @@ namespace TightBeam.Net
         private static int _fxSeq;
         private static FxKind _fxKind;
         private static int _fxA, _fxB, _fxC, _fxSeed;
+        private static int _faultSeq;
+        private static FaultKind _faultKind;
+        private static int _faultStrength, _faultSeconds, _faultSeed;
         private static bool _hooked;
 
         internal static void Start()
@@ -19,6 +22,7 @@ namespace TightBeam.Net
             if (_hooked) return;
             _hooked = true;
             FlashlightController.Instance.FxRaised += OnFxRaised;
+            FlashlightController.Instance.FaultRaised += OnFaultRaised;
         }
 
         /// <summary>The local beam as everyone else should see it: the composed shape WITHOUT the effect multiplier,
@@ -41,6 +45,11 @@ namespace TightBeam.Net
                 FxB = _fxB,
                 FxC = _fxC,
                 FxSeed = _fxSeed,
+                FaultSeq = _faultSeq,
+                Fault = _faultKind,
+                FaultStrength = _faultStrength,
+                FaultSeconds = _faultSeconds,
+                FaultSeed = _faultSeed,
             };
         }
 
@@ -64,6 +73,15 @@ namespace TightBeam.Net
             _fxB = BeamWire.Q(b);
             _fxC = BeamWire.Q(c);
             _fxSeed = BeamWire.Q(FlashlightController.Instance.CurrentFxSeed);
+        }
+
+        private static void OnFaultRaised(FaultKind kind, float strength, float seconds)
+        {
+            unchecked { _faultSeq++; }
+            _faultKind = kind;
+            _faultStrength = BeamWire.Q(strength);
+            _faultSeconds = BeamWire.Q(seconds);
+            _faultSeed = BeamWire.Q(FlashlightController.Instance.CurrentFaultSeed);
         }
 
         private static int Byte(float v) => Mathf.Clamp(Mathf.RoundToInt(v * 255f), 0, 255);

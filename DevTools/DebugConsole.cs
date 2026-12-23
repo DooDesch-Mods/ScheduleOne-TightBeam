@@ -30,6 +30,9 @@ namespace TightBeam.DevTools
             new[] { "tbwheellog", "1 = log every frame with wheel input (game, legacy and device values, frame time, focus target), 0 = off", "tbwheellog 1" },
             new[] { "tbvanilla", "1 = hide the beam and show the game's own flashlight light, 0 = back to TightBeam", "tbvanilla 1" },
             new[] { "tbflashprobe", "toggle the flashlight N times and count frames where the game's own flashlight light is lit", "tbflashprobe 10" },
+            new[] { "tbfault", "run an electrical fault: sag [strength], surge [strength], cut [seconds, 0 = until restrike], restrike", "tbfault cut 2" },
+            new[] { "tbpose", "log what another mod reads from the beam: position, direction, angle, range, shown intensity, colour, cut state", "tbpose" },
+            new[] { "tbwire", "encode a beam with a fault and read it back, also with the fields of older versions", "tbwire" },
             new[] { "tbfx","run an effect: blink [times interval], flicker [strength seconds hz], pulse [amp period seconds], stop", "tbfx flicker 0.6 3 12" },
         };
 
@@ -108,6 +111,15 @@ namespace TightBeam.DevTools
                     break;
                 case "tbflashprobe":
                     FlashProbe.Start(parts.Length > 1 && TryFloat(parts[1], out float n) ? (int)n : 10);
+                    break;
+                case "tbfault":
+                    Fault(c, parts);
+                    break;
+                case "tbpose":
+                    Pose(c);
+                    break;
+                case "tbwire":
+                    WireRoundTrip();
                     break;
                 case "tbfx":
                     Fx(c, parts);
@@ -441,6 +453,74 @@ namespace TightBeam.DevTools
                 default: Core.Log.Warning("[Debug] tbfx blink|flicker|pulse|stop [numbers]"); return;
             }
             Core.Log.Msg($"[Debug] tbfx {kind}: started");
+        }
+
+        // Samples the shown intensity on every frame from the start of the fault until it settles, so a check can
+        // read the shape of the fault from one line.
+        private static void Fault(FlashlightController c, string[] parts)
+        {
+            string kind = parts.Length > 1 ? parts[1].ToLowerInvariant() : "";
+            float watch;
+            switch (kind)
+            {
+                case "sag": c.Sag(Arg(parts, 2, 1f)); watch = 2f; break;
+                case "surge": c.Surge(Arg(parts, 2, 1f)); watch = 2.5f; break;
+                case "cut":
+                {
+                    float s = Arg(parts, 2, 2f);
+                    c.Cut(s <= 0f ? float.PositiveInfinity : s);
+                    watch = s <= 0f ? 1f : s + 1.2f;
+                    break;
+                }
+                case "restrike": c.Restrike(); watch = 1.2f; break;
+                default: Core.Log.Warning("[Debug] tbfault sag|surge [strength] | cut [seconds] | restrike"); return;
+            }
+            MelonLoader.MelonCoroutines.Start(WatchFault(c, kind, watch));
+        }
+
+        private static System.Collections.IEnumerator WatchFault(FlashlightController c, string kind, float seconds)
+        {
+            float rest = Mathf.Max(0.001f, c.WireIntensity), min = float.MaxValue, max = 0f, dark = 0f, last = 0f;
+            float end = Time.time + seconds;
+            var buffer = new float[FlashlightController.PoseFields];
+            int frames = 0, unread = 0;
+            while (Time.time < end)
+            {
+                yield return null;
+                if (!c.ReadPose(buffer)) { unread++; continue; }
+                frames++;
+                last = buffer[8] / rest;
+                min = Mathf.Min(min, last); max = Mathf.Max(max, last);
+                if (last < 0.02f) dark += Time.deltaTime;
+            }
+            Core.Log.Msg(string.Format(CultureInfo.InvariantCulture,
+                "[Debug] tbfault {0}: frames={1} unread={2} min={3:0.000} max={4:0.000} last={5:0.000} dark={6:0.00} cut={7}",
+                kind, frames, unread, min, max, last, dark, c.IsCut ? 1 : 0));
+        }
+
+        private static void Pose(FlashlightController c)
+        {
+            var p = new float[FlashlightController.PoseFields];
+            bool ok = c.ReadPose(p);
+            Core.Log.Msg(string.Format(CultureInfo.InvariantCulture,
+                "[Debug] tbpose: read={0} dirlen={1:0.000} angle={2:0.0} range={3:0.0} intensity={4:0.00} r={5:0.00} g={6:0.00} b={7:0.00} cut={8} x={9:0.0} y={10:0.0} z={11:0.0}",
+                ok ? 1 : 0, new Vector3(p[3], p[4], p[5]).magnitude, p[6], p[7], p[8], p[9], p[10], p[11], c.IsCut ? 1 : 0, p[0], p[1], p[2]));
+        }
+
+        private static void WireRoundTrip()
+        {
+            var a = BeamPostBuilder.Current();
+            a.FaultSeq = int.MaxValue; a.FxSeq = int.MaxValue; a.Fx = FxKind.Pulse;
+            a.FxA = 1000; a.FxB = 60000; a.FxC = BeamWire.Endless; a.FxSeed = 100000;
+            a.Fault = FaultKind.Cut; a.FaultStrength = 1000; a.FaultSeconds = BeamWire.Endless; a.FaultSeed = 100000;
+            string wire = BeamWire.Encode(a);
+            bool full = BeamWire.TryDecode(wire, out BeamPost b) && b.SameAs(a) && b.Fault == a.Fault
+                        && b.FaultStrength == a.FaultStrength && b.FaultSeconds == a.FaultSeconds && b.FaultSeed == a.FaultSeed;
+            string[] f = wire.Split('|');
+            bool old = BeamWire.TryDecode(string.Join("|", f, 0, 12), out BeamPost o) && o.Fault == FaultKind.None && o.I100 == a.I100;
+            f[13] = "99";
+            bool future = BeamWire.TryDecode(string.Join("|", f), out BeamPost n) && n.Fault == FaultKind.None && n.I100 == a.I100;
+            Core.Log.Msg($"[Debug] tbwire: full={(full ? 1 : 0)} old={(old ? 1 : 0)} future={(future ? 1 : 0)} chars={wire.Length} limit={BeamWire.MaxPayloadChars}");
         }
 
         private static void Status()

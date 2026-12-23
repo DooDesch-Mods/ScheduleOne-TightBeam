@@ -52,6 +52,8 @@ namespace TightBeam.Lighting
             public BeamFx Fx;
             public float FxMul = 1f;
             public int LastFxSeq;
+            public BeamFault Fault;
+            public int LastFaultSeq;
 
             // The vanilla on/off arrives instantly but is not buffered, so a player who joined late sees an
             // already-lit flashlight as off until its owner toggles it. Until a real vanilla transition has been
@@ -148,7 +150,7 @@ namespace TightBeam.Lighting
             {
                 Entry e = _winners[k];
                 if (e == null || !e.Selected) continue;
-                e.FxMul = e.Fx.Multiplier();
+                e.FxMul = e.Fx.Multiplier() * e.Fault.Multiplier();
                 if (!ResolveAnchor(e)) { Release(e); continue; }
                 Render(e, k, k < shadowBudget, dt);
             }
@@ -296,7 +298,7 @@ namespace TightBeam.Lighting
             if (e.SteamId == 0UL) return;
             bool had = e.HasPost;
             e.HasPost = BeamBoard.TryGet(e.SteamId, out BeamPost post);
-            if (!e.HasPost) { if (had) e.Fx.Clear(); return; }
+            if (!e.HasPost) { if (had) { e.Fx.Clear(); e.Fault.Clear(); } return; }
 
             e.Post = post;
             if (!had)
@@ -305,12 +307,32 @@ namespace TightBeam.Lighting
                 // firing it: joining a session should not replay an effect that started before we arrived, and for
                 // a blink that already finished there is nothing sensible to replay.
                 e.LastFxSeq = post.FxSeq;
+                e.LastFaultSeq = post.FaultSeq;
+                // A cut without an end is a state, not a moment: that beam is dark right now.
+                if (post.Fault == FaultKind.Cut && post.FaultSeconds == BeamWire.Endless) ApplyFault(e, post);
                 return;
             }
             if (post.FxSeq != e.LastFxSeq)
             {
                 e.LastFxSeq = post.FxSeq;
                 ApplyFx(e, post);
+            }
+            if (post.FaultSeq != e.LastFaultSeq)
+            {
+                e.LastFaultSeq = post.FaultSeq;
+                ApplyFault(e, post);
+            }
+        }
+
+        private static void ApplyFault(Entry e, BeamPost p)
+        {
+            float strength = BeamWire.Dq(p.FaultStrength), seconds = BeamWire.Dq(p.FaultSeconds), seed = BeamWire.Dq(p.FaultSeed);
+            switch (p.Fault)
+            {
+                case FaultKind.Sag: e.Fault.Sag(strength, seed); break;
+                case FaultKind.Surge: e.Fault.Surge(strength, seed); break;
+                case FaultKind.Cut: e.Fault.Cut(seconds, seed); break;
+                case FaultKind.Restrike: e.Fault.Restrike(); break;
             }
         }
 

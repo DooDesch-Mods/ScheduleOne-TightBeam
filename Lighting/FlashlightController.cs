@@ -65,6 +65,14 @@ namespace TightBeam.Lighting
         // Transient effects (one shared implementation, so a replicated effect is the same effect at the same
         // strength and rate as the original - see BeamFx for what phase is and is not guaranteed)
         private BeamFx _fx;
+        private BeamFault _fault;
+
+        // Where the beam is and what it shows this frame, kept as plain values so a mod can read them every frame
+        // without a call into the engine.
+        private Vector3 _posePos, _poseFwd = Vector3.forward;
+        private float _shownIntensity, _shownRange, _shownAngle;
+        private Color _shownColor = Color.white;
+        private bool _poseReady;
 
         public event Action<bool> Toggled;
 
@@ -72,6 +80,9 @@ namespace TightBeam.Lighting
         /// F flicker, f stop-flicker, P pulse, p stop-pulse, B blink. Lets co-op sync forward an effect without the
         /// controller knowing anything about networking, the same way <see cref="Toggled"/> feeds the mod API.</summary>
         public event Action<char, float, float, float> FxRaised;
+
+        /// <summary>Raised when a fault starts: (kind, strength, seconds). The seed is <see cref="CurrentFaultSeed"/>.</summary>
+        public event Action<FaultKind, float, float> FaultRaised;
 
         public bool IsOn => _isOn;
         public bool HasLight => _light != null;
@@ -124,6 +135,8 @@ namespace TightBeam.Lighting
         public void DisableRig()
         {
             if (_light != null) _light.enabled = false;
+            _fault.Clear();     // a cut without an end must not follow the player into the next session
+            _poseReady = false;
             VanillaLightSync.Restore(); // never leave vanilla lights captured across a scene change
         }
 
@@ -133,7 +146,9 @@ namespace TightBeam.Lighting
             if (_light == null || !_isOn) return;   // an off light does not need to be carried around
             if (_cam == null) { _cam = Camera.main; if (_cam == null) return; }
             var t = _cam.transform;
-            _go.transform.position = t.position + t.forward * 0.25f + t.right * 0.15f - t.up * 0.2f;
+            _poseFwd = t.forward;
+            _posePos = t.position + _poseFwd * 0.25f + t.right * 0.15f - t.up * 0.2f;
+            _go.transform.position = _posePos;
             _go.transform.rotation = t.rotation;
         }
 
@@ -150,6 +165,7 @@ namespace TightBeam.Lighting
             // the beam comes back, which is what they should do anyway.
             if (!_isOn)
             {
+                _poseReady = false;
                 if (_light.enabled)
                 {
                     _light.enabled = false;
@@ -187,22 +203,29 @@ namespace TightBeam.Lighting
             _wireIntensity = intensity; _wireRange = range; _wireAngle = angle; _wireColor = col;
 
             // TRANSIENT EFFECTS: a final multiplicative modulation on intensity (never toggles Light.enabled).
-            intensity *= _fx.Multiplier();
+            intensity *= _fx.Multiplier() * _fault.Multiplier();
 
 #if DEBUG
             // tbvanilla: hide the cone and hand the game's own flashlight lights back, for side-by-side captures.
             if (DebugShowVanilla)
             {
                 if (_light.enabled) _light.enabled = false;
+                _poseReady = false;
                 VanillaLightSync.Apply(false);
                 return;
             }
 #endif
 
-            _light.intensity = Mathf.Max(0f, intensity);
-            _light.range = Mathf.Clamp(range, 2f, 60f);
-            _light.spotAngle = Mathf.Clamp(angle, 8f, 90f);
-            _light.innerSpotAngle = _light.spotAngle * 0.6f; // soft falloff band under URP (harmless no-op otherwise)
+            _shownIntensity = Mathf.Max(0f, intensity);
+            _shownRange = Mathf.Clamp(range, 2f, 60f);
+            _shownAngle = Mathf.Clamp(angle, 8f, 90f);
+            _shownColor = col;
+            _poseReady = _cam != null;
+
+            _light.intensity = _shownIntensity;
+            _light.range = _shownRange;
+            _light.spotAngle = _shownAngle;
+            _light.innerSpotAngle = _shownAngle * 0.6f; // soft falloff band under URP (harmless no-op otherwise)
             _light.color = col;
             _light.enabled = _isOn;
 
@@ -423,6 +446,46 @@ namespace TightBeam.Lighting
         private void RaiseFx(char code, float a, float b, float c)
         {
             try { FxRaised?.Invoke(code, a, b, c); } catch (Exception ex) { Diag.Error("fx.raise", ex); }
+        }
+
+        // ----- faults (API) ---------------------------------------------------------------------------------------
+
+        public void Sag(float strength01)
+        {
+            if (_fault.Sag(strength01, UnityEngine.Random.value * 100f)) RaiseFault(FaultKind.Sag, Mathf.Min(strength01, 1f), 0f);
+        }
+        public void Surge(float strength01)
+        {
+            if (_fault.Surge(strength01, UnityEngine.Random.value * 100f)) RaiseFault(FaultKind.Surge, Mathf.Min(strength01, 1f), 0f);
+        }
+        public void Cut(float seconds)
+        {
+            if (_fault.Cut(seconds, UnityEngine.Random.value * 100f)) RaiseFault(FaultKind.Cut, 1f, seconds);
+        }
+        public void Restrike()
+        {
+            if (_fault.Restrike()) RaiseFault(FaultKind.Restrike, 1f, 0f);
+        }
+        public bool IsCut => _fault.IsCut;
+        public float CurrentFaultSeed => _fault.Seed;
+
+        private void RaiseFault(FaultKind kind, float strength, float seconds)
+        {
+            try { FaultRaised?.Invoke(kind, strength, seconds); } catch (Exception ex) { Diag.Error("fault.raise", ex); }
+        }
+
+        internal const int PoseFields = 12;
+
+        /// <summary>Writes the beam as drawn last into the caller's array: position, direction, spot angle, range,
+        /// intensity with every effect applied, r, g, b. False while the flashlight is off.</summary>
+        public bool ReadPose(float[] into)
+        {
+            if (!_poseReady || !_isOn || into == null || into.Length < PoseFields) return false;
+            into[0] = _posePos.x; into[1] = _posePos.y; into[2] = _posePos.z;
+            into[3] = _poseFwd.x; into[4] = _poseFwd.y; into[5] = _poseFwd.z;
+            into[6] = _shownAngle; into[7] = _shownRange; into[8] = _shownIntensity;
+            into[9] = _shownColor.r; into[10] = _shownColor.g; into[11] = _shownColor.b;
+            return true;
         }
 
         /// <summary>Seed of the effect that is running, for a listener that needs to forward it.</summary>
