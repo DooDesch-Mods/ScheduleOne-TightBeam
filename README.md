@@ -1,14 +1,14 @@
-# TightBeam - A Proper Flashlight
+# TightBeam - Flashlight Overhaul for Schedule I
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/tightbeam](https://support.doodesch.de/tightbeam).
 
 **Download:** [Nexus Mods](https://www.nexusmods.com/schedule1/mods/2255) · [Thunderstore](https://thunderstore.io/c/schedule-i/p/DooDesch/TightBeam/) · [GitHub Releases](https://github.com/DooDesch-Mods/ScheduleOne-TightBeam/releases)
 
-> A proper handheld flashlight for Schedule I. It upgrades the game's own flashlight - toggle it with your
-> flashlight key, then hold **ALT + mouse wheel** to dial the beam from a wide near-flood to a tight,
-> far-reaching throw. No map-wide floodlight, no blinding glare - just a light that feels like a flashlight.
+> A flashlight you hold in your hand: your phone or the Flashlight item, with a beam you can see in the air. Toggle it with
+> your flashlight key, then hold **ALT + mouse wheel** to go from a wide flood to a tight, far throw. No map-wide
+> floodlight, no blinding glare.
 
-![Version](https://img.shields.io/badge/version-2.2.1-blue)
+![Version](https://img.shields.io/badge/version-2.3.0-blue)
 ![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.3+-green)
 ![Status](https://img.shields.io/badge/status-working-brightgreen)
@@ -67,10 +67,12 @@ On/off uses your game's own flashlight key; the focus modifier is rebindable in 
 
 | | |
 |---|---|
-| ![Vanilla vs TightBeam](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/vanilla-vs-tightbeam.jpg) | ![Wide vs narrow](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/wide-vs-narrow.jpg) |
-| Same wall, same flashlight: the vanilla light next to TightBeam. | ALT + mouse wheel: wide flood or narrow spot. |
-| ![Reach](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/reach.jpg) | ![Flood](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/flood.jpg) |
-| Down an alley: vanilla next to the narrow beam at the far gate. | Same alley: narrow throw next to the wide flood. |
+| ![The game's light next to TightBeam](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/vanilla-vs-tightbeam.jpg) | ![Phone and Flashlight item](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/phone-or-flashlight.jpg) |
+| Same place, same key: the game's light next to TightBeam. | The phone's cool light and the Flashlight item's warm one. |
+| ![Wide and narrow](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/wide-vs-narrow.jpg) | ![Rain](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/rain.jpg) |
+| ALT + mouse wheel: wide flood or narrow throw. | Rain and fog make the beam thicker. |
+| ![A friend's flashlight in co-op](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/coop.jpg) | ![Street at night](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/street.jpg) |
+| A friend's flashlight in co-op. | The Flashlight item on the street at night. |
 
 ## Requirements
 
@@ -173,3 +175,5 @@ Join the DooDesch Mods Discord: update pings, polls on what comes next, and play
 ## License
 
 DooDesch API License - build on the API, do not copy the code. See [LICENSE.md](LICENSE.md).
+
+This mod is written with help from generative AI tools (Anthropic Claude, OpenAI Codex).

@@ -3,6 +3,27 @@
 All notable changes to TightBeam are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [2.3.0] - 2026-12-24
+
+### Added
+
+- You hold your phone up while its light is on and your hands are free. `PhoneInHand` turns it off.
+- The Flashlight item from the hardware stores has its own warm beam. Your flashlight key switches it on and off.
+- You can see the beam and the dust in it, more so in rain and fog. `AirQuality` and `Dust` control it.
+- The beam trails your view a little and bobs while you walk (`BeamSway`), and the switch clicks (`Sounds`).
+- When another mod makes your light fail, press your flashlight key to hit it until it works again.
+
+### Fixed
+
+- In co-op your friends see your focus and colour. They only saw a standard beam before.
+
+### For mod authors
+
+- `Beam.TryGetPose` reads where the light is, where it points and how bright it is.
+- `Beam.Sag`, `Surge`, `Cut` and `Restrike` run electrical faults that other players see too; `IsCut` reports one.
+- `OverrideHandle.SetAir` thickens the air in the beam, `SetInterference` disturbs the light.
+- `Beam.AbiVersion` is 3. Copy the new `TightBeam.cs` for these; older copies keep working.
+
 ## [2.2.1] - 2026-12-22
 
 ### Changed
