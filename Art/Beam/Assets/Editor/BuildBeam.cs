@@ -70,12 +70,6 @@ public static class BuildBeam
             string[] files = { "Assets/BeamAir.shader", "Assets/BeamDust.shader", "Assets/BeamScreen.shader",
                                "Assets/lens_phone.png", "Assets/lens_torch.png", "Assets/BeamCone.asset", "Assets/BeamMotes.asset", "Assets/BeamQuad.asset" };
             files = files.Concat(sounds).ToArray();
-            foreach (var file in files.Where(f => f.EndsWith(".shader")))
-            {
-                var messages = ShaderUtil.GetShaderMessages(AssetDatabase.LoadAssetAtPath<Shader>(file));
-                foreach (var m in messages) report.Add($"{file} {m.severity} {m.line}: {m.message}");
-                if (messages.Any(m => m.severity == ShaderCompilerMessageSeverity.Error)) throw new Exception(file + " does not compile");
-            }
             var build = new AssetBundleBuild { assetBundleName = "tightbeamfx", assetNames = files };
             if (!BuildPipeline.BuildAssetBundles("Output", new[] { build }, BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.StrictMode | BuildAssetBundleOptions.ForceRebuildAssetBundle, BuildTarget.StandaloneWindows64))
                 throw new Exception("bundle build failed");
@@ -85,8 +79,6 @@ public static class BuildBeam
             packed.Unload(true);
             if (KeepVariants.Kept == 0) throw new Exception("no shader variant was compiled");
             report.Add(KeepVariants.Kept + " shader variants, " + sounds.Length + " sounds");
-            Directory.CreateDirectory("../../Assets/Bundles");
-            File.Copy("Output/tightbeamfx", "../../Assets/Bundles/tightbeamfx", true);
             report.Add($"OK {new FileInfo("Output/tightbeamfx").Length / 1024} KB");
         }
         catch (Exception e)

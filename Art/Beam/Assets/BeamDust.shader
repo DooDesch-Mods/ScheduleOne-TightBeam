@@ -36,11 +36,11 @@ Shader "TightBeam/Dust"
                 float3 light = BeamAt(p);
 
                 // A mote closer than the eye can focus on becomes a larger, fainter disc.
-                float real = _Dust.z * (0.6 + 0.8 * v.own.y);
+                float grain = _Dust.z * (0.6 + 0.8 * v.own.y);
                 float blur = 0.0035 * saturate(1 - dist / 0.9);
                 float pixel = dist * 2 / (abs(UNITY_MATRIX_P[1][1]) * _ScaledScreenParams.y);
-                float size = max(real + blur, pixel * 0.75);
-                float share = real * real / (size * size);
+                float size = max(grain + blur, pixel * 0.75);
+                float share = grain * grain / (size * size);
                 // Flat flakes turn and catch the light for a moment.
                 float turn = 0.5 + 0.5 * sin(t * (0.8 + 2.2 * v.own.x) + v.own.y * 63);
                 float glint = 0.35 + 2.2 * turn * turn * turn * turn;

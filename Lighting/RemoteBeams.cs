@@ -113,11 +113,13 @@ namespace TightBeam.Lighting
             foreach (Entry e in _entries)
             {
                 int rig = e.Rig;
+                Vector3 at = e.Anchor != null ? e.Anchor.position : Vector3.zero;
                 bool drawn = rig >= 0 && _rigGo != null && rig < _rigGo.Length && _rigGo[rig] != null && _rigGo[rig].activeSelf;
                 lines.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "source={0} posted={1} drawn={2} light={3:0.00} angle={4:0.0} r={5:0.00} g={6:0.00} b={7:0.00} pattern={8} cone={9} way={10:0.0}",
+                    "source={0} posted={1} drawn={2} light={3:0.00} angle={4:0.0} r={5:0.00} g={6:0.00} b={7:0.00} pattern={8} cone={9} way={10:0.0} lit={11} x={12:0.0} y={13:0.0} z={14:0.0} away={15:0.0}",
                     e.Source, e.HasPost ? 1 : 0, drawn ? 1 : 0, drawn ? _rigLight[rig].intensity : 0f, e.Angle, e.Color.r, e.Color.g, e.Color.b,
-                    drawn && _rigLens[rig] != null ? 1 : 0, drawn && _rigAir[rig] != null && _rigAir[rig].Shown ? 1 : 0, e.Way));
+                    drawn && _rigLens[rig] != null ? 1 : 0, drawn && _rigAir[rig] != null && _rigAir[rig].Shown ? 1 : 0, e.Way,
+                    e.Lit ? 1 : 0, at.x, at.y, at.z, Camera.main != null ? Vector3.Distance(at, Camera.main.transform.position) : -1f));
             }
             if (lines.Count == 0) lines.Add("nobody");
             return lines;

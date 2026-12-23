@@ -42,6 +42,7 @@ namespace TightBeam.Net
         private static bool _hasPublished;
         private static bool _withdrawPending;
         private static float _nextPublishAt;
+        private static bool _warnedNoId;
         private static float _nextRescanAt;
         private static float _writeBackoff;   // earliest time the next write may be attempted
         private static float _writeDelay;     // the current backoff length, doubled per failure
@@ -70,7 +71,15 @@ namespace TightBeam.Net
                 {
                     var l = PersistentSingleton<Lobby>.Instance;
                     if (l == null || !l.IsInLobby) return 0UL;
-                    return l.LobbyID;
+                    // Lobby.LobbyID exists, but the game never assigns it. The id lives in the Steam service behind it.
+                    var steam = l._lobbyService?.TryCast<SteamLobbyService>();
+                    ulong id = steam != null ? steam.__lobbyID_k__BackingField : l.LobbyID;
+                    if (id == 0UL && !_warnedNoId)
+                    {
+                        _warnedNoId = true;
+                        Core.Log?.Warning("[board] in a lobby without a Steam id; other players see your beam with their own settings.");
+                    }
+                    return id;
                 }
                 catch (Exception ex) { Diag.Warn("board.lobby", ex); return 0UL; }
             }

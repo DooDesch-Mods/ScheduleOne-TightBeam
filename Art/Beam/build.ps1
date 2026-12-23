@@ -13,4 +13,10 @@ $log = Join-Path $here 'Output\unity.log'
 $p = Start-Process $Unity -ArgumentList '-batchmode', '-quit', '-projectPath', "`"$here`"", '-executeMethod', 'BuildBeam.Build', '-logFile', "`"$log`"" -PassThru -Wait -WindowStyle Hidden
 if (Test-Path $report) { Get-Content $report }
 else { "no report, exit $($p.ExitCode)"; Select-String -Path $log -Pattern 'error CS|Shader error|Exception|error:' | Select-Object -Last 25 | ForEach-Object Line }
-exit $p.ExitCode
+if ($p.ExitCode) { exit $p.ExitCode }
+# Unity packs a shader that does not compile and reports success; the errors stand in the log alone.
+$broken = @(Select-String -Path $log -Pattern 'Shader error' | ForEach-Object Line | Sort-Object -Unique)
+if ($broken) { $broken; 'FAILED: a shader does not compile, the embedded bundle stays as it was'; exit 1 }
+$target = Join-Path $here '..\..\Assets\Bundles'
+New-Item -ItemType Directory -Force $target | Out-Null
+Copy-Item (Join-Path $here 'Output\tightbeamfx') $target -Force

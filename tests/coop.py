@@ -40,10 +40,15 @@ def wait_for(r, test, seconds=8.0):
     return False, last
 
 
-def picture(r, out, name):
+def view():
+    """A free camera behind the watched player: a beam out of view is not drawn at all."""
     x, y, z = DOER
-    answer = r.g.world("camera_shot", {"eye": [x - 3.5, y + 1.9, z - 3.5], "target": [x + 1.0, y + 1.2, z + 1.0], "hideHud": True}, 15000)
-    path = next((v for v in (answer or {}).values() if isinstance(v, str) and v.lower().endswith((".png", ".jpg"))), None)
+    return {"eye": [x - 3.5, y + 1.9, z - 3.5], "target": [x + 1.0, y + 1.2, z + 1.0], "hideHud": True}
+
+
+def picture(r, out, name):
+    answer = r.g.world("camera_shot", {**view(), "keep": True}, 15000)
+    path = next((v for v in (answer or {}).get("result", {}).values() if isinstance(v, str) and v.lower().endswith((".png", ".jpg"))), None)
     if not path:
         print("no picture %s: %s" % (name, answer))
         return
@@ -57,12 +62,16 @@ def place(r, spot, yaw):
 def pair(name, doer, viewer, out):
     place(doer, DOER, 45)
     place(viewer, WATCHER, 90)
+    time.sleep(2.0)
+    print("places: doer %s, viewer %s" % tuple(p.g.world("player_position", {}, 5000)["result"]["position"] for p in (doer, viewer)), flush=True)
+    viewer.g.world("camera_set", view(), 8000)
     viewer.cmd("tboff")
     doer.cmd("tbitem 0", wait=1.0)
     doer.cmd("tbfocus 0.6")
     doer.cmd("tbon", wait=1.0)
     ok, v = wait_for(viewer, lambda s: s["drawn"] == 1 and s["source"] == "Phone" and s["light"] > 0)
     viewer.check(name + ": the phone's beam is seen", ok, v)
+    viewer.check(name + ": with the focus its owner set", v.get("posted") == 1 and v.get("angle", 0) > 43, v)
     viewer.check(name + ": with its lens pattern and a cone in the air", v.get("pattern") == 1 and v.get("cone") == 1, v)
     picture(viewer, out, name + "-phone")
     phone_light = v.get("light", 0)
@@ -90,6 +99,7 @@ def pair(name, doer, viewer, out):
     doer.cmd("tboff")
     ok, v = wait_for(viewer, lambda s: s["drawn"] == 0)
     viewer.check(name + ": the phone's beam is seen going off", ok, v)
+    viewer.g.world("camera_release", {}, 8000)
 
 
 def main():

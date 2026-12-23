@@ -268,6 +268,9 @@ def main():
     v, d = lamp()
     r.check("with free hands the phone is held up, with its lens pattern", text(d) == "Phone" and v.get("raised", 0) > 0.95 and v.get("pattern") == 1, d)
     r.check("the air carries light", v.get("air", 0) >= 1, d)
+    with open(r.log_path(), "r", encoding="utf-8", errors="replace") as handle:
+        broken = [l.strip() for l in handle if "TightBeam" in l and ("does not run" in l or "missing in the effects bundle" in l)]
+    r.check("every beam effect is in the bundle and runs", not broken, broken)
     r.cmd("give flashlight 1", wait=1.5)
     r.cmd("tbitem 1", wait=1.5)
     v, d = lamp()
