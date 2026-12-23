@@ -129,6 +129,8 @@ namespace TightBeam.Lighting
             m.SetVector("_Look", new Vector4(quality >= 2 ? 12f : 6f, Structure, Forward, way));
         }
 
+        internal bool Shown => _go != null && _go.activeSelf;
+
         internal void Hide() { if (_go != null && _go.activeSelf) _go.SetActive(false); }
     }
 }

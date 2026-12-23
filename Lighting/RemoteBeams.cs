@@ -105,6 +105,25 @@ namespace TightBeam.Lighting
         internal static int CandidateCount { get; private set; }
         internal static int TrackedCount => _entries.Count;
 
+#if DEBUG
+        /// <summary>One line per other player: what is drawn for them right now.</summary>
+        internal static List<string> Report()
+        {
+            var lines = new List<string>();
+            foreach (Entry e in _entries)
+            {
+                int rig = e.Rig;
+                bool drawn = rig >= 0 && _rigGo != null && rig < _rigGo.Length && _rigGo[rig] != null && _rigGo[rig].activeSelf;
+                lines.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "source={0} posted={1} drawn={2} light={3:0.00} angle={4:0.0} r={5:0.00} g={6:0.00} b={7:0.00} pattern={8} cone={9} way={10:0.0}",
+                    e.Source, e.HasPost ? 1 : 0, drawn ? 1 : 0, drawn ? _rigLight[rig].intensity : 0f, e.Angle, e.Color.r, e.Color.g, e.Color.b,
+                    drawn && _rigLens[rig] != null ? 1 : 0, drawn && _rigAir[rig] != null && _rigAir[rig].Shown ? 1 : 0, e.Way));
+            }
+            if (lines.Count == 0) lines.Add("nobody");
+            return lines;
+        }
+#endif
+
         // ----- frame -------------------------------------------------------------------------------------------
 
         public static void Tick(float dt)

@@ -36,6 +36,7 @@ namespace TightBeam.DevTools
             new[] { "tbkey", "press the game's flashlight key through its input system: a number of quick presses, or 'cut' to press only while the beam is cut", "tbkey 7" },
             new[] { "tbother", "switch the phone lamp the way another mod does, during a cut, and check that it switched", "tbother" },
             new[] { "tbwalk", "walk and turn evenly, for filming: metres per second, degrees per second, seconds", "tbwalk 2 15 4" },
+            new[] { "tbremote", "log how each other player's light is drawn here", "tbremote" },
             new[] { "tbitem", "take the Flashlight item from the hotbar into the hand, or put everything away with 0", "tbitem 1" },
             new[] { "tbair", "thicken the air as another mod would, 0-1", "tbair 1" },
             new[] { "tbnoise", "disturb the beam as another mod would, 0-1", "tbnoise 0.6" },
@@ -128,6 +129,9 @@ namespace TightBeam.DevTools
                     break;
                 case "tblamp":
                     Core.Log.Msg("[Debug] tblamp: " + c.LampReport());
+                    break;
+                case "tbremote":
+                    foreach (string line in RemoteBeams.Report()) Core.Log.Msg("[Debug] tbremote: " + line);
                     break;
                 case "tbkey":
                     if (parts.Length > 1 && parts[1] == "cut" && !c.IsCut) { Core.Log.Msg("[Debug] tbkey: not cut, no press"); break; }
