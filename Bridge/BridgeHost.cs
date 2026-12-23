@@ -61,6 +61,16 @@ namespace TightBeam.Bridge
             FlashlightBridge.GetRemoteBeamPose = id => RemoteBeams.PoseOf(id);
             FlashlightBridge.IsRemoteBeamRendered = id => RemoteBeams.IsRendered(id);
             FlashlightBridge.RegisterRemoteToggledListener = cb => RemoteBeams.AddToggledListener(cb);
+
+            // v3: pose of the local beam and electrical faults.
+            FlashlightBridge.ReadPose = into => c.ReadPose(into);
+            FlashlightBridge.Sag = s => c.Sag(s);
+            FlashlightBridge.Surge = s => c.Surge(s);
+            FlashlightBridge.Cut = s => c.Cut(s);
+            FlashlightBridge.Restrike = () => c.Restrike();
+            FlashlightBridge.IsCut = () => c.IsCut;
+            FlashlightBridge.OvAir = (tok, v) => c.OverrideAir(tok, v);
+            FlashlightBridge.OvInterference = (tok, v) => c.OverrideInterference(tok, v);
         }
     }
 }

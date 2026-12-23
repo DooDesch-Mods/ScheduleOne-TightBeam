@@ -21,5 +21,14 @@
   "Smoothing on another player's beam aim. The game replicates their camera about 10x/sec, so without this the cone steps visibly.": "Smussa la mira del fascio degli altri giocatori. Il gioco replica la loro camera circa 10x/sec, senza questo il cono scatta visibilmente.",
   "Turn off another player's vanilla flashlight lights while their TightBeam cone is shown, so you never see both at once.": "Spegne le luci vanilla delle torce degli altri giocatori mentre viene mostrato il loro cono TightBeam, così non ne vedi mai due.",
   "Also draw a cone for players who do not have TightBeam, using your own default settings. Turn off to leave their vanilla flashlight alone.": "Disegna un cono anche per i giocatori senza TightBeam, con le tue impostazioni predefinite. Disattivando, la loro torcia vanilla resta com'è.",
-  "Share your beam's shape, colour and effects with the other players, so they see your flashlight the way you do.": "Condividi forma, colore ed effetti del tuo fascio con gli altri giocatori, così vedono la tua torcia come la vedi tu."
+  "Share your beam's shape, colour and effects with the other players, so they see your flashlight the way you do.": "Condividi forma, colore ed effetti del tuo fascio con gli altri giocatori, così vedono la tua torcia come la vedi tu.",
+  "Hold the phone up in front of you while its light is on and your hands are free.": "Tieni il telefono davanti a te finché la sua luce è accesa e hai le mani libere.",
+  "The Flashlight item throws the TightBeam cone too, and the flashlight key switches it on and off while you hold it.": "Anche l'oggetto torcia proietta il cono di TightBeam, e il tasto della torcia lo accende e lo spegne mentre lo tieni.",
+  "Give the light the pattern of its lens: even for the phone, a hot core with rings for the Flashlight item.": "Dà alla luce il disegno della sua lente: uniforme per il telefono, nucleo intenso con anelli per l'oggetto torcia.",
+  "Let the beam trail your view slightly and bob while you walk.": "Il fascio segue la tua vista con un leggero ritardo e oscilla mentre cammini.",
+  "Visible cone of light in the air. 0 = off, 1 = light on the graphics card, 2 = full.": "Cono di luce visibile nell'aria. 0 = spento, 1 = leggero per la scheda grafica, 2 = completo.",
+  "How strong the cone of light and the dust are (0-3).": "Intensità del cono di luce e della polvere (0-3).",
+  "Dust drifting through the beam.": "Polvere che fluttua nel fascio.",
+  "Sounds of the flashlight: switch, crackling, failure, hits. They follow the game's effects volume.": "Suoni della torcia: interruttore, crepitio, guasto, colpi. Seguono il volume degli effetti del gioco.",
+  "While another mod makes your flashlight fail, the flashlight key hits it until it works again.": "Quando un'altra mod fa guastare la tua torcia, il tasto della torcia la colpisce finché non funziona di nuovo."
 }

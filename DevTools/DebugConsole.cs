@@ -30,6 +30,20 @@ namespace TightBeam.DevTools
             new[] { "tbwheellog", "1 = log every frame with wheel input (game, legacy and device values, frame time, focus target), 0 = off", "tbwheellog 1" },
             new[] { "tbvanilla", "1 = hide the beam and show the game's own flashlight light, 0 = back to TightBeam", "tbvanilla 1" },
             new[] { "tbflashprobe", "toggle the flashlight N times and count frames where the game's own flashlight light is lit", "tbflashprobe 10" },
+            new[] { "tbfault", "run an electrical fault: sag [strength], surge [strength], cut [seconds, 0 = until restrike], restrike", "tbfault cut 2" },
+            new[] { "tbpose", "log what another mod reads from the beam: position, direction, angle, range, shown intensity, colour, cut state", "tbpose" },
+            new[] { "tblamp", "log the device in use, the held phone, the air and the current cut", "tblamp" },
+            new[] { "tbkey", "press the game's flashlight key through its input system: a number of quick presses, or 'cut' to press only while the beam is cut", "tbkey 7" },
+            new[] { "tbother", "switch the phone lamp the way another mod does, during a cut, and check that it switched", "tbother" },
+            new[] { "tbwalk", "walk and turn evenly, for filming: metres per second, degrees per second, seconds", "tbwalk 2 15 4" },
+            new[] { "tbremote", "log how each other player's light is drawn here", "tbremote" },
+            new[] { "tbitem", "take the Flashlight item from the hotbar into the hand, or put everything away with 0", "tbitem 1" },
+            new[] { "tbintro", "finish the character editor a new co-op player starts in", "tbintro" },
+            new[] { "tbcolor", "set the beam colour for this session, red green blue 0-1", "tbcolor 1 0.3 0.2" },
+            new[] { "tbair", "thicken the air as another mod would, 0-1", "tbair 1" },
+            new[] { "tbnoise", "disturb the beam as another mod would, 0-1", "tbnoise 0.6" },
+            new[] { "tbtune", "set a look value for this session: density, dust, dustsize, structure, forward, gap, px, py, pz, rx, ry, rz", "tbtune density 0.003" },
+            new[] { "tbwire", "encode a beam with a fault and read it back, also with the fields of older versions", "tbwire" },
             new[] { "tbfx","run an effect: blink [times interval], flicker [strength seconds hz], pulse [amp period seconds], stop", "tbfx flicker 0.6 3 12" },
         };
 
@@ -108,6 +122,64 @@ namespace TightBeam.DevTools
                     break;
                 case "tbflashprobe":
                     FlashProbe.Start(parts.Length > 1 && TryFloat(parts[1], out float n) ? (int)n : 10);
+                    break;
+                case "tbfault":
+                    Fault(c, parts);
+                    break;
+                case "tbpose":
+                    Pose(c);
+                    break;
+                case "tblamp":
+                    Core.Log.Msg("[Debug] tblamp: " + c.LampReport());
+                    break;
+                case "tbremote":
+                    foreach (string line in RemoteBeams.Report()) Core.Log.Msg("[Debug] tbremote: " + line);
+                    break;
+                case "tbkey":
+                    if (parts.Length > 1 && parts[1] == "cut" && !c.IsCut) { Core.Log.Msg("[Debug] tbkey: not cut, no press"); break; }
+                    MelonLoader.MelonCoroutines.Start(PressLampKey(c, Mathf.Max(1, (int)Arg(parts, 1, 1f))));
+                    break;
+                case "tbother":
+                {
+                    var phone = Il2CppScheduleOne.DevUtilities.PlayerSingleton<Il2CppScheduleOne.UI.Phone.Phone>.Instance;
+                    c.Cut(5f);
+                    bool was = phone.FlashlightOn;
+                    string before = c.LampReport();
+                    phone.ToggleFlashlight();
+                    bool flipped = phone.FlashlightOn != was;
+                    phone.ToggleFlashlight();
+                    bool same = c.LampReport() == before;
+                    c.Restrike();
+                    Core.Log.Msg($"[Debug] tbother: cutflip={(flipped ? 1 : 0)} back={(phone.FlashlightOn == was ? 1 : 0)} itemsame={(same ? 1 : 0)}");
+                    break;
+                }
+                case "tbwalk":
+                    MelonLoader.MelonCoroutines.Start(Walk(Arg(parts, 1, 2f), Arg(parts, 2, 0f), Arg(parts, 3, 3f)));
+                    break;
+                case "tbitem":
+                    TakeItem(parts.Length < 2 || parts[1] != "0");
+                    break;
+                case "tbintro":
+                    FinishIntro();
+                    break;
+                case "tbcolor":
+                    c.SetColor(new Color(Arg(parts, 1, 1f), Arg(parts, 2, 1f), Arg(parts, 3, 1f)));
+                    Core.Log.Msg("[Debug] tbcolor: set");
+                    break;
+                case "tbair":
+                case "tbnoise":
+                {
+                    if (_token == 0) _token = c.BeginOverride("$debug");
+                    float level = Arg(parts, 1, 0f);
+                    if (cmd == "tbair") c.OverrideAir(_token, level); else c.OverrideInterference(_token, level);
+                    Core.Log.Msg($"[Debug] {cmd}: level={level:0.00}");
+                    break;
+                }
+                case "tbtune":
+                    Tune(parts.Length > 1 ? parts[1].ToLowerInvariant() : "", Arg(parts, 2, 0f));
+                    break;
+                case "tbwire":
+                    WireRoundTrip();
                     break;
                 case "tbfx":
                     Fx(c, parts);
@@ -441,6 +513,203 @@ namespace TightBeam.DevTools
                 default: Core.Log.Warning("[Debug] tbfx blink|flicker|pulse|stop [numbers]"); return;
             }
             Core.Log.Msg($"[Debug] tbfx {kind}: started");
+        }
+
+        // Samples the shown intensity on every frame from the start of the fault until it settles, so a check can
+        // read the shape of the fault from one line.
+        private static void Fault(FlashlightController c, string[] parts)
+        {
+            string kind = parts.Length > 1 ? parts[1].ToLowerInvariant() : "";
+            float watch;
+            switch (kind)
+            {
+                case "sag": c.Sag(Arg(parts, 2, 1f)); watch = 2f; break;
+                case "surge": c.Surge(Arg(parts, 2, 1f)); watch = 2.5f; break;
+                case "cut":
+                {
+                    float s = Arg(parts, 2, 2f);
+                    c.Cut(s <= 0f ? float.PositiveInfinity : s);
+                    watch = s <= 0f ? 1f : s + 1.2f;
+                    break;
+                }
+                case "restrike": c.Restrike(); watch = 1.2f; break;
+                default: Core.Log.Warning("[Debug] tbfault sag|surge [strength] | cut [seconds] | restrike"); return;
+            }
+            MelonLoader.MelonCoroutines.Start(WatchFault(c, kind, watch));
+        }
+
+        private static System.Collections.IEnumerator WatchFault(FlashlightController c, string kind, float seconds)
+        {
+            float rest = Mathf.Max(0.001f, c.WireIntensity), min = float.MaxValue, max = 0f, dark = 0f, last = 0f;
+            float end = Time.time + seconds;
+            var buffer = new float[FlashlightController.PoseFields];
+            int frames = 0, unread = 0;
+            while (Time.time < end)
+            {
+                yield return null;
+                if (!c.ReadPose(buffer)) { unread++; continue; }
+                frames++;
+                last = buffer[8] / rest;
+                min = Mathf.Min(min, last); max = Mathf.Max(max, last);
+                if (last < 0.02f) dark += Time.deltaTime;
+            }
+            Core.Log.Msg(string.Format(CultureInfo.InvariantCulture,
+                "[Debug] tbfault {0}: frames={1} unread={2} min={3:0.000} max={4:0.000} last={5:0.000} dark={6:0.00} cut={7}",
+                kind, frames, unread, min, max, last, dark, c.IsCut ? 1 : 0));
+        }
+
+        private static int _token;
+
+        private static void Tune(string what, float v)
+        {
+            switch (what)
+            {
+                case "density": BeamAir.Density = v; break;
+                case "dust": BeamAir.DustLight = v; break;
+                case "dustsize": BeamAir.DustSize = v; break;
+                case "structure": BeamAir.Structure = v; break;
+                case "forward": BeamAir.Forward = v; break;
+                case "gap": BeamAir.LensGap = v; break;
+                case "px": HeldPhone.Rest.x = v; break;
+                case "py": HeldPhone.Rest.y = v; break;
+                case "pz": HeldPhone.Rest.z = v; break;
+                case "rx": HeldPhone.RestTurn.x = v; break;
+                case "ry": HeldPhone.RestTurn.y = v; break;
+                case "rz": HeldPhone.RestTurn.z = v; break;
+                default: Core.Log.Warning("[Debug] tbtune: no value of that name"); return;
+            }
+            Core.Log.Msg($"[Debug] tbtune: {what}={v:0.0000}");
+        }
+
+        private static System.Collections.IEnumerator Walk(float speed, float turn, float seconds)
+        {
+            var player = Il2CppScheduleOne.PlayerScripts.Player.Local;
+            var body = Il2CppScheduleOne.DevUtilities.PlayerSingleton<Il2CppScheduleOne.PlayerScripts.PlayerMovement>.Instance.Controller;
+            Vector3 from = player.transform.position;
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                // Eased at both ends, like a person starting and stopping.
+                float ease = Mathf.SmoothStep(0f, 1f, Mathf.Min(t, seconds - t) / 0.4f);
+                player.transform.Rotate(0f, turn * ease * Time.deltaTime, 0f);
+                if (speed != 0f) body.Move(player.transform.forward * (speed * ease * Time.deltaTime));
+                yield return null;
+            }
+            Core.Log.Msg($"[Debug] tbwalk: moved {Vector3.Distance(from, player.transform.position):0.0} m, yaw now {player.transform.eulerAngles.y:0}");
+        }
+
+        private static System.Collections.IEnumerator PressLampKey(FlashlightController c, int presses)
+        {
+            bool before = c.IsOn;
+            // An unfocused game has its keyboard switched off and drops the event.
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard != null && !keyboard.enabled)
+            {
+                UnityEngine.InputSystem.InputSystem.EnableDevice(keyboard);
+                Core.Log.Msg("[Debug] tbkey: keyboard was off, switched on");
+            }
+            bool seen = false;
+            var action = Il2CppScheduleOne.DevUtilities.PlayerSingleton<Il2CppScheduleOne.UI.Phone.Phone>.Instance._toggleFlashlightInputAction.action;
+            for (int n = 0; n < presses; n++)
+            {
+                float next = Time.unscaledTime + 0.15f;
+                if (!QueueLampKey(1f)) yield break;
+                for (int i = 0; i < 3; i++) { yield return null; seen |= action.WasPressedThisFrame(); }
+                QueueLampKey(0f);
+                yield return null;
+                yield return null;
+                while (n + 1 < presses && Time.unscaledTime < next) yield return null;
+            }
+            if (!seen) Core.Log.Error($"[Debug] tbkey: the press did not reach the action (focused={Application.isFocused} keyboard={keyboard?.enabled} action={action.enabled})");
+            Core.Log.Msg($"[Debug] tbkey: before={(before ? 1 : 0)} " + c.LampReport());
+        }
+
+        private static bool QueueLampKey(float value)
+        {
+            try
+            {
+                var phone = Il2CppScheduleOne.DevUtilities.PlayerSingleton<Il2CppScheduleOne.UI.Phone.Phone>.Instance;
+                var controls = phone._toggleFlashlightInputAction.action.controls;
+                var keyboard = UnityEngine.InputSystem.Keyboard.current;
+                UnityEngine.InputSystem.InputControl control = null;
+                for (int i = 0; i < controls.Count; i++)
+                    if (control == null || (keyboard != null && controls[i].device.deviceId == keyboard.deviceId)) control = controls[i];
+                if (control == null) { Core.Log.Error("[Debug] tbkey: the action has no control"); return false; }
+                Unity.Collections.NativeArray<byte> buffer = UnityEngine.InputSystem.LowLevel.StateEvent.From(control.device, out UnityEngine.InputSystem.LowLevel.InputEventPtr eventPtr);
+                try
+                {
+                    float raw = value;
+                    Il2CppSystem.Single boxed = System.Runtime.CompilerServices.Unsafe.As<float, Il2CppSystem.Single>(ref raw);
+                    UnityEngine.InputSystem.InputControlExtensions.WriteValueFromObjectIntoEvent(control, eventPtr, boxed.BoxIl2CppObject());
+                    UnityEngine.InputSystem.InputSystem.QueueEvent(eventPtr);
+                }
+                finally { buffer.Dispose(); }
+                return true;
+            }
+            catch (Exception e) { Core.Log.Error("[Debug] tbkey: " + e); return false; }
+        }
+
+        private static void FinishIntro()
+        {
+            var editor = Il2CppScheduleOne.DevUtilities.Singleton<Il2CppScheduleOne.CharacterCreator.CharacterCreator>.Instance;
+            var player = Il2CppScheduleOne.PlayerScripts.Player.Local;
+            if (player != null && player._hasCompletedIntro) { Core.Log.Msg("[Debug] tbintro: finished"); return; }
+            if (editor == null || !editor.IsOpen) { Core.Log.Msg("[Debug] tbintro: waiting for the editor"); return; }
+            editor.Done();
+            Core.Log.Msg("[Debug] tbintro: editor closed");
+        }
+
+        private static void TakeItem(bool take)
+        {
+            var inv = Il2CppScheduleOne.DevUtilities.PlayerSingleton<Il2CppScheduleOne.PlayerScripts.PlayerInventory>.Instance;
+            if (inv.EquippedSlotIndex != -1)
+            {
+                inv.equippedSlot.Deselect();
+                inv.EquippedSlotIndex = -1;
+            }
+            if (!take) { Core.Log.Msg("[Debug] tbitem: hands free"); return; }
+            if (EquipFlashlight(inv)) return;
+            // The game runs its own "give" for the host alone.
+            var one = Il2CppScheduleOne.Registry.GetItem("flashlight")?.GetDefaultInstance();
+            if (one != null && inv.CanItemFitInInventory(one)) inv.AddItemToInventory(one);
+            if (!EquipFlashlight(inv)) Core.Log.Warning("[Debug] tbitem: no flashlight in the hotbar and no room for one");
+        }
+
+        private static bool EquipFlashlight(Il2CppScheduleOne.PlayerScripts.PlayerInventory inv)
+        {
+            for (int i = 0; i < inv.hotbarSlots.Count; i++)
+            {
+                var item = inv.hotbarSlots[i].ItemInstance;
+                if (item == null || item.ID != "flashlight") continue;
+                inv.Equip(inv.hotbarSlots[i]);
+                Core.Log.Msg($"[Debug] tbitem: flashlight from slot {i}");
+                return true;
+            }
+            return false;
+        }
+
+        private static void Pose(FlashlightController c)
+        {
+            var p = new float[FlashlightController.PoseFields];
+            bool ok = c.ReadPose(p);
+            Core.Log.Msg(string.Format(CultureInfo.InvariantCulture,
+                "[Debug] tbpose: read={0} dirlen={1:0.000} angle={2:0.0} range={3:0.0} intensity={4:0.00} r={5:0.00} g={6:0.00} b={7:0.00} cut={8} x={9:0.0} y={10:0.0} z={11:0.0}",
+                ok ? 1 : 0, new Vector3(p[3], p[4], p[5]).magnitude, p[6], p[7], p[8], p[9], p[10], p[11], c.IsCut ? 1 : 0, p[0], p[1], p[2]));
+        }
+
+        private static void WireRoundTrip()
+        {
+            var a = BeamPostBuilder.Current();
+            a.FaultSeq = int.MaxValue; a.FxSeq = int.MaxValue; a.Fx = FxKind.Pulse;
+            a.FxA = 1000; a.FxB = 60000; a.FxC = BeamWire.Endless; a.FxSeed = 100000;
+            a.Fault = FaultKind.Cut; a.FaultStrength = 1000; a.FaultSeconds = BeamWire.Endless; a.FaultSeed = 100000; a.Source = LampKind.Torch;
+            string wire = BeamWire.Encode(a);
+            bool full = BeamWire.TryDecode(wire, out BeamPost b) && b.SameAs(a) && b.Fault == a.Fault
+                        && b.FaultStrength == a.FaultStrength && b.FaultSeconds == a.FaultSeconds && b.FaultSeed == a.FaultSeed;
+            string[] f = wire.Split('|');
+            bool old = BeamWire.TryDecode(string.Join("|", f, 0, 12), out BeamPost o) && o.Fault == FaultKind.None && o.Source == LampKind.Phone && o.I100 == a.I100;
+            f[13] = "99";
+            bool future = BeamWire.TryDecode(string.Join("|", f), out BeamPost n) && n.Fault == FaultKind.None && n.I100 == a.I100;
+            Core.Log.Msg($"[Debug] tbwire: full={(full ? 1 : 0)} old={(old ? 1 : 0)} future={(future ? 1 : 0)} chars={wire.Length} limit={BeamWire.MaxPayloadChars}");
         }
 
         private static void Status()

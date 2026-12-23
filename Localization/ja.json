@@ -21,5 +21,14 @@
   "Smoothing on another player's beam aim. The game replicates their camera about 10x/sec, so without this the cone steps visibly.": "他プレイヤーのビーム照準の平滑化です。ゲームは相手のカメラを約 10 回/秒で同期するため、これがないと円錐がカクつきます。",
   "Turn off another player's vanilla flashlight lights while their TightBeam cone is shown, so you never see both at once.": "他プレイヤーの TightBeam 円錐を表示している間、そのプレイヤーの標準の懐中電灯ライトをオフにし、両方が見えないようにします。",
   "Also draw a cone for players who do not have TightBeam, using your own default settings. Turn off to leave their vanilla flashlight alone.": "TightBeam を入れていないプレイヤーにも、あなたの既定設定で円錐を表示します。オフにすると相手の標準の懐中電灯はそのままになります。",
-  "Share your beam's shape, colour and effects with the other players, so they see your flashlight the way you do.": "ビームの形、色、エフェクトを他のプレイヤーと共有し、あなたの懐中電灯と同じに見えるようにします。"
+  "Share your beam's shape, colour and effects with the other players, so they see your flashlight the way you do.": "ビームの形、色、エフェクトを他のプレイヤーと共有し、あなたの懐中電灯と同じに見えるようにします。",
+  "Hold the phone up in front of you while its light is on and your hands are free.": "スマホのライトが点いていて手が空いている間、スマホを前にかざします。",
+  "The Flashlight item throws the TightBeam cone too, and the flashlight key switches it on and off while you hold it.": "アイテムの懐中電灯もTightBeamの光を放ち、手に持っている間はライトキーで点けたり消したりできます。",
+  "Give the light the pattern of its lens: even for the phone, a hot core with rings for the Flashlight item.": "光にレンズの模様を付けます。スマホは均一、懐中電灯アイテムは明るい中心と輪になります。",
+  "Let the beam trail your view slightly and bob while you walk.": "光が視線にわずかに遅れて付いてきて、歩くと揺れます。",
+  "Visible cone of light in the air. 0 = off, 1 = light on the graphics card, 2 = full.": "空気中に見える光の筋。0 = オフ、1 = グラフィックカードに軽い、2 = 最高。",
+  "How strong the cone of light and the dust are (0-3).": "光の筋とほこりの強さ (0-3)。",
+  "Dust drifting through the beam.": "光の中を漂うほこり。",
+  "Sounds of the flashlight: switch, crackling, failure, hits. They follow the game's effects volume.": "ライトの音：スイッチ、パチパチ音、故障、叩く音。ゲームの効果音の音量に従います。",
+  "While another mod makes your flashlight fail, the flashlight key hits it until it works again.": "他のMODでライトが故障している間、ライトキーで直るまで叩きます。"
 }

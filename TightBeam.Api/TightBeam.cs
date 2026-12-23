@@ -68,6 +68,13 @@ namespace TightBeam.Api
         private static Action<Action<ulong, bool>> _registerRemoteToggled;
         private static readonly ulong[] _noIds = new ulong[0];
 
+        private static Func<float[], bool> _readPose;
+        private static Action<float> _sag, _surge, _cut;
+        private static Action _restrike;
+        private static Func<bool> _isCut;
+        private static Action<int, float> _ovAir, _ovNoise;
+        private static readonly float[] _pose = new float[12];
+
         /// <summary>Fires whenever the flashlight actually transitions on/off (player key or any mod's SetOn/Toggle).</summary>
         public static event Action<bool> OnToggled;
 
@@ -77,8 +84,8 @@ namespace TightBeam.Api
         /// <summary>True only when the TightBeam host is installed AND bound. You rarely need this - the API is a safe no-op when absent.</summary>
         public static bool Available { get { EnsureBound(); return _bound; } }
 
-        /// <summary>ABI version of the host that is installed: 0 when absent, 1 for local-only builds, 2 and up once
-        /// the other players' beams can be read.</summary>
+        /// <summary>ABI version of the host that is installed: 0 when absent, 1 for local-only builds, 2 once the other
+        /// players' beams can be read, 3 once the pose and the electrical faults exist.</summary>
         public static int AbiVersion { get { EnsureBound(); return _abi; } }
 
         /// <summary>Whether the local flashlight is on.</summary>
@@ -164,6 +171,60 @@ namespace TightBeam.Api
         /// <param name="a">Alpha, 0 to 1. The default is 1.</param>
         /// <param name="fadeSeconds">Not passed to TightBeam; the colour switches without a fade.</param>
         public static void SetTemporaryColor(float r, float g, float b, float seconds, float a = 1f, float fadeSeconds = 0.25f) => Do(() => _tempColor?.Invoke(r, g, b, a, seconds));
+
+        // ----- pose and electrical faults (host ABI 3+) -------------------------------------------------------------
+        // Against an older host the reads answer false and the calls do nothing.
+
+        /// <summary>The local player's beam as it was drawn last: where it starts, where it points and how bright it is
+        /// with every override, effect and fault applied. Made to be read every frame; it allocates nothing.</summary>
+        /// <param name="pose">The beam; default when the method returns false.</param>
+        /// <returns>False while the flashlight is off or TightBeam is absent. A beam that is on but cut answers true with
+        /// an intensity of 0.</returns>
+        /// <remarks>TightBeam moves the beam in LateUpdate, so a read in Update sees the previous frame.</remarks>
+        /// <example>
+        /// Whether the beam hits a spot, and how much light arrives there:
+        /// <code>
+        /// if (Beam.TryGetPose(out var b) &amp;&amp; b.Intensity > 0f)
+        /// {
+        ///     var to = target - new Vector3(b.PosX, b.PosY, b.PosZ);
+        ///     bool inside = to.magnitude &lt; b.Range
+        ///         &amp;&amp; Vector3.Angle(new Vector3(b.DirX, b.DirY, b.DirZ), to) &lt; b.SpotAngle * 0.5f;
+        /// }
+        /// </code>
+        /// </example>
+        public static bool TryGetPose(out BeamPose pose)
+        {
+            EnsureBound();
+            pose = default;
+            if (_readPose == null || !_readPose(_pose)) return false;
+            pose.PosX = _pose[0]; pose.PosY = _pose[1]; pose.PosZ = _pose[2];
+            pose.DirX = _pose[3]; pose.DirY = _pose[4]; pose.DirZ = _pose[5];
+            pose.SpotAngle = _pose[6]; pose.Range = _pose[7]; pose.Intensity = _pose[8];
+            pose.R = _pose[9]; pose.G = _pose[10]; pose.B = _pose[11];
+            return true;
+        }
+
+        /// <summary>The voltage drops: the beam sinks and climbs back within about 0.5 to 1.5 seconds.</summary>
+        /// <param name="strength01">0 to 1. At 1 the beam drops to a tenth of its brightness. 0 does nothing.</param>
+        /// <remarks>Does nothing while the beam is cut. A new sag or surge replaces the running one.</remarks>
+        public static void Sag(float strength01) => Do(() => _sag?.Invoke(strength01));
+
+        /// <summary>The voltage spikes: the beam flares up for a moment, then flickers and settles within about 0.7 to 1.8 seconds.</summary>
+        /// <param name="strength01">0 to 1. At 1 the flare is almost twice as bright. 0 does nothing.</param>
+        /// <remarks>Does nothing while the beam is cut. A new sag or surge replaces the running one.</remarks>
+        public static void Surge(float strength01) => Do(() => _surge?.Invoke(strength01));
+
+        /// <summary>The beam dies, stays dark and then strikes again on its own with a short stutter.</summary>
+        /// <param name="seconds">How long it stays dark, above 0. <c>float.PositiveInfinity</c> holds until <see cref="Restrike"/>.</param>
+        /// <remarks>On a beam that is already cut this moves the end. It holds even when the player toggles the
+        /// flashlight, and ends with the session.</remarks>
+        public static void Cut(float seconds) => Do(() => _cut?.Invoke(seconds));
+
+        /// <summary>Ends a cut now: the beam strikes again with a short stutter. Does nothing when the beam is not cut.</summary>
+        public static void Restrike() => Do(() => _restrike?.Invoke());
+
+        /// <summary>Whether the beam is cut at the moment. False once it strikes again, or when TightBeam is absent.</summary>
+        public static bool IsCut { get { EnsureBound(); return _isCut != null && _isCut(); } }
 
         // ----- other players' beams (host ABI 2+) -----------------------------------------------------------------
         // Read-only by design. Every player is the sole author of their own beam, so you drive the LOCAL beam as
@@ -262,6 +323,8 @@ namespace TightBeam.Api
         internal static void ClrIntensity(int t) => Do(() => _clrI?.Invoke(t));
         internal static void ClrRange(int t) => Do(() => _clrR?.Invoke(t));
         internal static void ClrSpotAngle(int t) => Do(() => _clrA?.Invoke(t));
+        internal static void OvAir(int t, float v) => Do(() => _ovAir?.Invoke(t, v));
+        internal static void OvInterference(int t, float v) => Do(() => _ovNoise?.Invoke(t, v));
         internal static void ClrColor(int t) => Do(() => _clrC?.Invoke(t));
         internal static void EndOverride(int t) => Do(() => _endOverride?.Invoke(t));
 
@@ -321,6 +384,16 @@ namespace TightBeam.Api
                 _isRemoteRendered = G<Func<ulong, bool>>(t, "IsRemoteBeamRendered");
                 _registerRemoteToggled = G<Action<Action<ulong, bool>>>(t, "RegisterRemoteToggledListener");
 
+                // ABI 3 additions.
+                _readPose = G<Func<float[], bool>>(t, "ReadPose");
+                _sag = G<Action<float>>(t, "Sag");
+                _surge = G<Action<float>>(t, "Surge");
+                _cut = G<Action<float>>(t, "Cut");
+                _restrike = G<Action>(t, "Restrike");
+                _isCut = G<Func<bool>>(t, "IsCut");
+                _ovAir = G<Action<int, float>>(t, "OvAir");
+                _ovNoise = G<Action<int, float>>(t, "OvInterference");
+
                 // Gate on a v1 field. Keying this on a v2 field would make this shim refuse to bind to a v1 host
                 // and silently break every consumer that ships against an older TightBeam.
                 if (_setOn == null) return; // partial table - retry next call
@@ -365,6 +438,20 @@ namespace TightBeam.Api
         }
     }
 
+    /// <summary>The local player's beam as it was drawn last.</summary>
+    /// <remarks>World space. Units match <see cref="Beam"/>: metres, full cone angle in degrees, intensity as a Unity light intensity, colour channels from 0 to 1.</remarks>
+    public struct BeamPose
+    {
+        /// <summary>Where the beam starts, in metres.</summary>
+        public float PosX, PosY, PosZ;
+        /// <summary>The unit direction the beam points.</summary>
+        public float DirX, DirY, DirZ;
+        /// <summary>Full cone angle in degrees, range in metres and intensity with every override, effect and fault applied.</summary>
+        public float SpotAngle, Range, Intensity;
+        /// <summary>Beam colour, each channel from 0 to 1.</summary>
+        public float R, G, B;
+    }
+
     /// <summary>Another player's beam as it is being drawn on this machine.</summary>
     /// <remarks>Units match <see cref="Beam"/>: intensity as a Unity light intensity, range in metres, angle in degrees, colour channels from 0 to 1.</remarks>
     public struct RemoteBeamState
@@ -406,6 +493,14 @@ namespace TightBeam.Api
         /// <param name="b">Blue, 0 to 1.</param>
         /// <param name="a">Alpha, 0 to 1. The default is 1.</param>
         public OverrideHandle SetColor(float r, float g, float b, float a = 1f) { Beam.OvColor(_token, r, g, b, a); return this; }
+        /// <summary>Thickens the air, so the cone of light and the dust in it show more. Weather adds to it.</summary>
+        /// <param name="v01">0 for ordinary air to 1 for heavy haze. The highest value of all mods counts. The player can switch the effect off.</param>
+        public OverrideHandle SetAir(float v01) { Beam.OvAir(_token, v01); return this; }
+        /// <summary>Makes the beam crackle in short bursts at irregular intervals. Only the local player sees and hears it.</summary>
+        /// <param name="v01">0 for calm to 1 for constant trouble: higher values bring more, longer and deeper bursts. The highest value of all mods counts.</param>
+        public OverrideHandle SetInterference(float v01) { Beam.OvInterference(_token, v01); return this; }
+        public OverrideHandle ClearAir() { Beam.OvAir(_token, 0f); return this; }
+        public OverrideHandle ClearInterference() { Beam.OvInterference(_token, 0f); return this; }
         public OverrideHandle ClearIntensity() { Beam.ClrIntensity(_token); return this; }
         public OverrideHandle ClearRange() { Beam.ClrRange(_token); return this; }
         public OverrideHandle ClearSpotAngle() { Beam.ClrSpotAngle(_token); return this; }

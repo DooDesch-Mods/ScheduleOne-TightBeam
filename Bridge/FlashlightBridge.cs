@@ -10,7 +10,7 @@ namespace TightBeam.Bridge
     /// </summary>
     public static class FlashlightBridge
     {
-        public const int AbiVersion = 2;
+        public const int AbiVersion = 3;
 
         // state getters
         public static Func<bool> IsOn;
@@ -67,5 +67,17 @@ namespace TightBeam.Bridge
         public static Func<ulong, float[]> GetRemoteBeamPose;   // [px, py, pz, fwdX, fwdY, fwdZ] or null
         public static Func<ulong, bool> IsRemoteBeamRendered;   // lit but culled reports false here, true in GetRemoteBeam
         public static Action<Action<ulong, bool>> RegisterRemoteToggledListener;
+
+        // ----- v3: the local beam's pose, and electrical faults ----------------------------------------------------
+        // The caller owns the array, so a read every frame allocates nothing.
+
+        public static Func<float[], bool> ReadPose;     // [px, py, pz, fwdX, fwdY, fwdZ, spotAngle, range, intensity, r, g, b]
+        public static Action<float> Sag;                // strength01
+        public static Action<float> Surge;              // strength01
+        public static Action<float> Cut;                // seconds, PositiveInfinity = until Restrike
+        public static Action Restrike;
+        public static Func<bool> IsCut;
+        public static Action<int, float> OvAir;            // override token, 0..1 = how thick the air is on top of the weather
+        public static Action<int, float> OvInterference;   // override token, 0..1
     }
 }

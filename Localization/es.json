@@ -21,5 +21,14 @@
   "Smoothing on another player's beam aim. The game replicates their camera about 10x/sec, so without this the cone steps visibly.": "Suavizado de la puntería del haz de otros jugadores. El juego replica su cámara unas 10x/sec; sin esto, el cono avanza a saltos.",
   "Turn off another player's vanilla flashlight lights while their TightBeam cone is shown, so you never see both at once.": "Apaga las luces vanilla de la linterna de otros jugadores mientras se muestra su cono TightBeam, para no ver nunca las dos.",
   "Also draw a cone for players who do not have TightBeam, using your own default settings. Turn off to leave their vanilla flashlight alone.": "Dibuja también un cono para jugadores sin TightBeam, con tus propios ajustes predeterminados. Desactivarlo deja intacta su linterna vanilla.",
-  "Share your beam's shape, colour and effects with the other players, so they see your flashlight the way you do.": "Comparte la forma, el color y los efectos de tu haz con los demás jugadores, para que vean tu linterna como la ves tú."
+  "Share your beam's shape, colour and effects with the other players, so they see your flashlight the way you do.": "Comparte la forma, el color y los efectos de tu haz con los demás jugadores, para que vean tu linterna como la ves tú.",
+  "Hold the phone up in front of you while its light is on and your hands are free.": "Sostén el teléfono delante de ti mientras su luz esté encendida y tengas las manos libres.",
+  "The Flashlight item throws the TightBeam cone too, and the flashlight key switches it on and off while you hold it.": "El objeto linterna también proyecta el cono de TightBeam, y la tecla de la linterna lo enciende y apaga mientras lo sostienes.",
+  "Give the light the pattern of its lens: even for the phone, a hot core with rings for the Flashlight item.": "Da a la luz el patrón de su lente: uniforme en el teléfono, núcleo brillante con anillos en el objeto linterna.",
+  "Let the beam trail your view slightly and bob while you walk.": "Hace que el haz siga tu vista con un ligero retraso y se balancee al caminar.",
+  "Visible cone of light in the air. 0 = off, 1 = light on the graphics card, 2 = full.": "Cono de luz visible en el aire. 0 = desactivado, 1 = ligero para la tarjeta gráfica, 2 = completo.",
+  "How strong the cone of light and the dust are (0-3).": "Intensidad del cono de luz y del polvo (0-3).",
+  "Dust drifting through the beam.": "Polvo que flota a través del haz.",
+  "Sounds of the flashlight: switch, crackling, failure, hits. They follow the game's effects volume.": "Sonidos de la linterna: interruptor, chasquidos, fallo, golpes. Siguen el volumen de efectos del juego.",
+  "While another mod makes your flashlight fail, the flashlight key hits it until it works again.": "Si otro mod hace fallar tu linterna, la tecla de la linterna la golpea hasta que vuelva a funcionar."
 }

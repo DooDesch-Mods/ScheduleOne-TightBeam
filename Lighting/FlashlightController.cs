@@ -8,7 +8,7 @@ using UnityEngine;
 namespace TightBeam.Lighting
 {
     /// <summary>
-    /// The single flashlight: owns one Spot Light that follows the local camera, composites its live parameters from
+    /// The single flashlight: owns one Spot Light that sits on the lamp in the player's hand, composites its live parameters from
     /// three layers each frame - BASE (player focus/intensity/colour) -> OVERRIDE STACK (per-field, for other mods) ->
     /// TRANSIENT EFFECTS (Blink/Flicker/Pulse) - and writes the result onto the Light. Plain C# singleton (no
     /// MonoBehaviour, no IL2CPP type registration); driven from Core's Unity callbacks.
@@ -58,13 +58,39 @@ namespace TightBeam.Lighting
         private float? _manualRange, _manualAngle; // API SetRange/SetSpotAngle pins; cleared when the player scrolls focus
 
         // Override stack (one entry per BeginOverride token). Newest-per-field wins; null field = fall through.
-        private sealed class Ov { public int Token; public string Owner; public float? I, R, A; public Color? C; public float Expiry; }
+        private sealed class Ov { public int Token; public string Owner; public float? I, R, A; public Color? C; public float Air, Noise; public float Expiry; }
         private readonly List<Ov> _overrides = new List<Ov>();
         private int _nextToken = 1;
 
         // Transient effects (one shared implementation, so a replicated effect is the same effect at the same
         // strength and rate as the original - see BeamFx for what phase is and is not guaranteed)
         private BeamFx _fx;
+        private BeamFault _fault;
+
+        // The device in the hand and the air in front of it
+        private readonly LampMotion _motion = new LampMotion();
+        private readonly HeldPhone _phone = new HeldPhone();
+        private readonly Interference _interference = new Interference();
+        private BeamAir _air;
+        private bool _airTried;
+        private Texture2D _cookie;
+        private Quaternion _poseRot = Quaternion.identity;
+        private float _power;                    // 0..1: a filament glows up and dies down, a phone lamp is on at once
+        private float _hits;                     // hits still needed to end the current cut
+        private float _mashUntil;                // a press before this belongs to the hits, not to the switch
+        private const float MashGrace = 0.9f;    // seconds after the last needed hit
+        private FaultKind _heardFault;           // the fault whose sound has been played
+        private const float PowerUp = 1f / 0.11f, PowerDown = 1f / 0.16f;   // of the torch, per second
+        // Held items are drawn small and close to the eye. The beam starts at the same spot of the picture but at real
+        // arm's length, so walls near the player are lit from the right place.
+        private const float ArmLength = 0.36f;
+
+        // Where the beam is and what it shows this frame, kept as plain values so a mod can read them every frame
+        // without a call into the engine.
+        private Vector3 _posePos, _poseFwd = Vector3.forward;
+        private float _shownIntensity, _shownRange, _shownAngle;
+        private Color _shownColor = Color.white;
+        private bool _poseReady;
 
         public event Action<bool> Toggled;
 
@@ -72,6 +98,9 @@ namespace TightBeam.Lighting
         /// F flicker, f stop-flicker, P pulse, p stop-pulse, B blink. Lets co-op sync forward an effect without the
         /// controller knowing anything about networking, the same way <see cref="Toggled"/> feeds the mod API.</summary>
         public event Action<char, float, float, float> FxRaised;
+
+        /// <summary>Raised when a fault starts: (kind, strength, seconds). The seed is <see cref="CurrentFaultSeed"/>.</summary>
+        public event Action<FaultKind, float, float> FaultRaised;
 
         public bool IsOn => _isOn;
         public bool HasLight => _light != null;
@@ -118,24 +147,60 @@ namespace TightBeam.Lighting
                 _light.enabled = false;
             }
             if (_cam == null) _cam = Camera.main; // refetched only when null (e.g. after a scene load)
+            BeamAssets.Load();
+            if (!_airTried) { _airTried = true; _air = BeamAir.Create("TightBeamAir", dust: true); }
         }
 
         /// <summary>Turn the beam off while outside gameplay (menu/loading), without destroying the rig.</summary>
         public void DisableRig()
         {
             if (_light != null) _light.enabled = false;
+            _fault.Clear();     // a cut without an end must not follow the player into the next session
+            _poseReady = false;
+            _power = 0f;
+            _interference.Clear();
+            _heardFault = FaultKind.None;
+            _motion.Reset();
+            _phone.Hide();
+            _air?.Hide();
             VanillaLightSync.Restore(); // never leave vanilla lights captured across a scene change
         }
 
-        /// <summary>Snap the light to the camera (position + a small chest/hand-held offset + aim). Called each frame.</summary>
-        public void Follow()
+        /// <summary>Carry the device along with the camera and put the light where its lamp is. Called each frame.</summary>
+        public void Follow(float dt)
         {
-            if (_light == null || !_isOn) return;   // an off light does not need to be carried around
+            if (_light == null) return;
             if (_cam == null) { _cam = Camera.main; if (_cam == null) return; }
+            bool torch = LampSource.Kind == LampKind.Torch;
+            bool phoneUp = _isOn && !torch && TightBeamPreferences.PhoneInHand && HeldPhone.HandFree();
+            // Nothing in the hand and no light: nothing to carry around.
+            if (!_isOn && _power <= 0f && !torch && _phone.Raised <= 0f) { _motion.Reset(); return; }
+
             var t = _cam.transform;
-            _go.transform.position = t.position + t.forward * 0.25f + t.right * 0.15f - t.up * 0.2f;
-            _go.transform.rotation = t.rotation;
+            Vector3 eye = t.position;
+            Quaternion view = t.rotation;
+            _motion.Tick(eye, view, dt, TightBeamPreferences.Sway, _interference.Now * 0.7f);
+            _poseRot = _motion.Aim;
+            _poseFwd = _poseRot * Vector3.forward;
+
+            _phone.Tick(phoneUp, _motion, dt, _focus, _isOn ? Mathf.Clamp01(_faultMul) : 0f, Mathf.Max(1f - Mathf.Clamp01(_faultMul), _interference.Now), _color);
+
+            // Where the light starts without a device in view.
+            _posePos = eye + view * new Vector3(0.15f, -0.2f, 0.25f);
+            if (torch && LampSource.TorchLamp != null)
+            {
+                var item = LampSource.Torch;
+                item.transform.localPosition = item.localPosition + _motion.Shift * ArmLength;
+                item.transform.localRotation = _motion.Tilt * Quaternion.Euler(item.localEulerAngles);
+                _posePos = AtArmsLength(eye, LampSource.TorchLamp.position);
+            }
+            else if (_phone.Raised > 0f) _posePos = Vector3.Lerp(_posePos, AtArmsLength(eye, _phone.LedWorld), _phone.Raised);
+
+            _go.transform.position = _posePos;
+            _go.transform.rotation = _poseRot;
         }
+
+        private static Vector3 AtArmsLength(Vector3 eye, Vector3 lamp) => eye + (lamp - eye) / ArmLength;
 
         // ----- per-frame composition ------------------------------------------------------------------------------
 
@@ -148,14 +213,21 @@ namespace TightBeam.Lighting
             // which is most frames for most players. Do the switch-off exactly once (Light.enabled doubles as the
             // "did we already" flag) and then stop. The focus and the override list simply hold their values until
             // the beam comes back, which is what they should do anyway.
+            bool torch = LampSource.Kind == LampKind.Torch;
+            if (torch) _power = Mathf.MoveTowards(_power, _isOn ? 1f : 0f, dt * (_isOn ? PowerUp : PowerDown));
+            else _power = _isOn ? 1f : 0f;
+            LampSource.ShowLens(_isOn && !_fault.IsCut);
             if (!_isOn)
             {
-                if (_light.enabled)
+                _poseReady = false;
+                _heardFault = FaultKind.None;
+                if (_power <= 0f)
                 {
-                    _light.enabled = false;
-                    VanillaLightSync.Apply(false);   // hand the game's own flashlight lights back
+                    if (_light.enabled) { _light.enabled = false; _air?.Hide(); }
+                    // An item in hand that is switched off must stay dark; without one the game gets its lights back.
+                    VanillaLightSync.Apply(torch);
+                    return;
                 }
-                return;
             }
 
             // Ease the DISPLAYED focus toward the target (frame-rate-independent low-pass, cannot overshoot). The
@@ -183,34 +255,119 @@ namespace TightBeam.Lighting
                 if (o.C.HasValue && col == baseCol) col = o.C.Value;
             }
 
+            float air = 0f, noise = 0f;
+            for (int i = 0; i < _overrides.Count; i++)
+            {
+                air = Mathf.Max(air, _overrides[i].Air);
+                noise = Mathf.Max(noise, _overrides[i].Noise);
+            }
+
             // Snapshot the composed beam before effects modulate it - that is the shape co-op shares.
             _wireIntensity = intensity; _wireRange = range; _wireAngle = angle; _wireColor = col;
 
             // TRANSIENT EFFECTS: a final multiplicative modulation on intensity (never toggles Light.enabled).
-            intensity *= _fx.Multiplier();
+            _faultMul = _fault.Multiplier();
+            HearFault();
+            float burst = _interference.Tick(_isOn && !_fault.IsCut ? noise : 0f);
+            if (burst > 0f) Audio.LampSounds.Crackle(burst);
+            intensity *= _fx.Multiplier() * _faultMul * _interference.Multiplier() * _power * _power;
 
 #if DEBUG
             // tbvanilla: hide the cone and hand the game's own flashlight lights back, for side-by-side captures.
             if (DebugShowVanilla)
             {
                 if (_light.enabled) _light.enabled = false;
+                _air?.Hide();
+                _poseReady = false;
                 VanillaLightSync.Apply(false);
                 return;
             }
 #endif
 
-            _light.intensity = Mathf.Max(0f, intensity);
-            _light.range = Mathf.Clamp(range, 2f, 60f);
-            _light.spotAngle = Mathf.Clamp(angle, 8f, 90f);
-            _light.innerSpotAngle = _light.spotAngle * 0.6f; // soft falloff band under URP (harmless no-op otherwise)
+            _shownIntensity = Mathf.Max(0f, intensity);
+            _shownRange = Mathf.Clamp(range, 2f, 60f);
+            _shownAngle = Mathf.Clamp(angle, 8f, 90f);
+            _shownColor = col;
+            _poseReady = _cam != null && _isOn;
+
+            // The pattern of the lens is a cookie on the light; the gain gives back what the pattern takes away.
+            Texture2D lens = TightBeamPreferences.LensPattern ? BeamAssets.Lens(LampSource.Kind) : null;
+            if (!ReferenceEquals(lens, _cookie)) { _cookie = lens; _light.cookie = lens; }
+            _light.intensity = lens != null ? _shownIntensity * BeamAssets.Gain(LampSource.Kind) : _shownIntensity;
+            _light.range = _shownRange;
+            _light.spotAngle = _shownAngle;
+            _light.innerSpotAngle = _shownAngle * 0.6f; // soft falloff band under URP (harmless no-op otherwise)
             _light.color = col;
-            _light.enabled = _isOn;
+            _light.enabled = true;
 
             // Vanilla-light sync: TightBeam IS the player's flashlight, so while the beam is on we dim the game's own
             // flashlight lights (equipped item + phone lamp) and show our cone instead - and they stay dark through a
             // mod blackout too. Restored the instant the flashlight goes off.
-            VanillaLightSync.Apply(_isOn);
+            VanillaLightSync.Apply(true);
+
+            if (_air != null)
+            {
+                AirDensity.Tick(_posePos, dt);
+                _airAmount = TightBeamPreferences.AirStrength * (1f + AirDensity.Weather + 3f * air);
+                _air.Draw(_posePos, _poseRot, _shownAngle, _shownRange, col, _shownIntensity, LampSource.Kind, _airAmount, _shownRange);
+            }
         }
+
+        private float _faultMul = 1f, _airAmount;
+
+        private void HearFault()
+        {
+            FaultKind now = _isOn ? _fault.Kind : FaultKind.None;
+            if (now == _heardFault) return;
+            _heardFault = now;
+            switch (now)
+            {
+                case FaultKind.Cut:
+                    _hits = UnityEngine.Random.Range(2, 5);
+                    Audio.LampSounds.Cut();
+                    break;
+                case FaultKind.Restrike: Audio.LampSounds.Restrike(); break;
+                case FaultKind.Surge: Audio.LampSounds.Crackle(1f); break;
+                case FaultKind.Sag: Audio.LampSounds.Crackle(0.25f); break;
+            }
+        }
+
+        /// <summary>Whether the lamp key may mean something else than switching the phone lamp right now.</summary>
+        internal bool WantsLampKey => LampSource.Kind == LampKind.Torch || _fault.IsCut || Time.time < _mashUntil;
+
+        /// <summary>The player pressed the lamp key. True when that was dealt with here and the game must not switch the
+        /// phone lamp.</summary>
+        internal bool LampKeyPressed()
+        {
+            LampSource.Refresh();
+            if (LampSource.On && (_fault.IsCut || Time.time < _mashUntil) && TightBeamPreferences.HitToFix) { Hit(); return true; }
+            if (LampSource.Kind != LampKind.Torch) return false;
+            LampSource.ToggleTorch();
+            Audio.LampSounds.TorchSwitch(!_isOn);
+            _motion.Kick(new Vector3(26f, -8f, 0f), new Vector3(0f, -0.02f, 0f));
+            return true;
+        }
+
+        /// <summary>Slap the device while the beam is cut: it jumps, flashes for a moment, and after a few hits the beam
+        /// catches again. Hits right after that only shake it: whoever is hammering the key must not switch it off.</summary>
+        internal void Hit()
+        {
+            float side = UnityEngine.Random.value < 0.5f ? -1f : 1f;
+            _motion.Kick(new Vector3(UnityEngine.Random.Range(170f, 260f), side * UnityEngine.Random.Range(60f, 150f), side * UnityEngine.Random.Range(120f, 220f)),
+                         new Vector3(side * 0.35f, UnityEngine.Random.Range(-0.75f, -0.45f), 0.25f));
+            Audio.LampSounds.Hit(UnityEngine.Random.value);
+            if (!_fault.IsCut) return;
+            _hits--;
+            if (_hits <= 0f) { _mashUntil = Time.time + MashGrace; Restrike(); return; }
+            _fault.Flash(UnityEngine.Random.Range(0.25f, 0.6f));
+            Audio.LampSounds.Crackle(0.5f);
+        }
+
+        /// <summary>For the debug words.</summary>
+        internal string LampReport()
+            => $"source={LampSource.Kind} on={(_isOn ? 1 : 0)} power={_power:0.00} raised={_phone.Raised:0.00} pattern={(_cookie != null ? 1 : 0)} " +
+               $"air={_airAmount:0.00} weather={AirDensity.Weather:0.00} hits={_hits:0} cut={(_fault.IsCut ? 1 : 0)} noise={_interference.Now:0.00} " +
+               $"light={(_light != null && _light.enabled ? _light.intensity : 0f):0.00} lag={(_cam != null ? Quaternion.Angle(_cam.transform.rotation, _poseRot) : 0f):0.00}";
 
         private void PruneOverrides()
         {
@@ -220,39 +377,24 @@ namespace TightBeam.Lighting
 
         // ----- player controls ------------------------------------------------------------------------------------
 
-        // Beam on/off follows the game's OWN flashlight state (the phone lamp) - the single source of truth - so it
-        // can never drift out of sync with the vanilla flashlight. Read-only and null-safe before the Phone spawns.
+        // Beam on/off follows the device in use: the game's OWN flashlight state for the phone, so the two can never
+        // drift apart, and the switch of the Flashlight item while that is in hand.
         public void SyncOnFromGame()
         {
-            bool on = false;
-            try
-            {
-                if (PlayerSingleton<Phone>.InstanceExists)
-                {
-                    // The game drives PhoneFlashlight.SetActive(FlashlightOn && !IsInVehicle) every frame, so the
-                    // GO's active flag is the effective "flashlight on and visible" signal - it already folds in the
-                    // in-vehicle gate, and reading it avoids pulling in the FishNet Player type.
-                    var pf = PlayerSingleton<Phone>.Instance.PhoneFlashlight;
-                    on = pf != null && pf.activeSelf;
-                }
-            }
-            catch (Exception ex) { Diag.Warn("flashlight.read", ex); return; }
+            if (!LampSource.Refresh()) return;
+            bool on = LampSource.On;
             if (on != _isOn) { _isOn = on; try { Toggled?.Invoke(on); } catch (Exception ex) { Diag.Error("flashlight.toggled", ex); } }
         }
 
-        // API on/off drives the game's own flashlight (with its sound + stealth), so the one state stays authoritative.
+        // API on/off drives the device in use; for the phone that is the game's own flashlight, with its sound and stealth.
         public void SetOn(bool on)
         {
-            try
-            {
-                if (PlayerSingleton<Phone>.InstanceExists && PlayerSingleton<Phone>.Instance.FlashlightOn != on)
-                    PlayerSingleton<Phone>.Instance.ToggleFlashlight();
-            }
+            try { LampSource.Refresh(); LampSource.Set(on); }
             catch (Exception ex) { Diag.Error("flashlight.set-on", ex); }
         }
         public void Toggle()
         {
-            try { if (PlayerSingleton<Phone>.InstanceExists) PlayerSingleton<Phone>.Instance.ToggleFlashlight(); }
+            try { LampSource.Refresh(); LampSource.Toggle(); }
             catch (Exception ex) { Diag.Error("flashlight.toggle", ex); }
         }
 
@@ -366,7 +508,7 @@ namespace TightBeam.Lighting
         public void SetColor(Color c) => _color = c;
         public void SetBaseRange(float v) => _manualRange = Mathf.Clamp(v, 2f, 60f);
         public void SetBaseSpotAngle(float v) => _manualAngle = Mathf.Clamp(v, 8f, 90f);
-        public float CurrentIntensity => _light != null ? _light.intensity : 0f;
+        public float CurrentIntensity => _light != null ? _shownIntensity : 0f;
         public float CurrentRange => _light != null ? _light.range : 0f;
         public float CurrentSpotAngle => _light != null ? _light.spotAngle : 0f;
         public Color CurrentColor => _light != null ? _light.color : Color.black;
@@ -385,6 +527,11 @@ namespace TightBeam.Lighting
         public void ClearOverrideRange(int token) { var o = Find(token); if (o != null) o.R = null; }
         public void ClearOverrideSpotAngle(int token) { var o = Find(token); if (o != null) o.A = null; }
         public void ClearOverrideColor(int token) { var o = Find(token); if (o != null) o.C = null; }
+
+        // Air and interference are no part of the beam's shape: the highest value of all owners counts, so two mods never
+        // cancel each other out.
+        public void OverrideAir(int token, float v) { var o = Find(token); if (o != null) o.Air = v > 0f ? Mathf.Min(v, 1f) : 0f; }
+        public void OverrideInterference(int token, float v) { var o = Find(token); if (o != null) o.Noise = v > 0f ? Mathf.Min(v, 1f) : 0f; }
 
         /// <summary>Fire-and-forget momentary intensity override that auto-restores after `seconds`.</summary>
         public void TemporaryIntensity(float v, float seconds)
@@ -423,6 +570,46 @@ namespace TightBeam.Lighting
         private void RaiseFx(char code, float a, float b, float c)
         {
             try { FxRaised?.Invoke(code, a, b, c); } catch (Exception ex) { Diag.Error("fx.raise", ex); }
+        }
+
+        // ----- faults (API) ---------------------------------------------------------------------------------------
+
+        public void Sag(float strength01)
+        {
+            if (_fault.Sag(strength01, UnityEngine.Random.value * 100f)) RaiseFault(FaultKind.Sag, Mathf.Min(strength01, 1f), 0f);
+        }
+        public void Surge(float strength01)
+        {
+            if (_fault.Surge(strength01, UnityEngine.Random.value * 100f)) RaiseFault(FaultKind.Surge, Mathf.Min(strength01, 1f), 0f);
+        }
+        public void Cut(float seconds)
+        {
+            if (_fault.Cut(seconds, UnityEngine.Random.value * 100f)) RaiseFault(FaultKind.Cut, 1f, seconds);
+        }
+        public void Restrike()
+        {
+            if (_fault.Restrike()) RaiseFault(FaultKind.Restrike, 1f, 0f);
+        }
+        public bool IsCut => _fault.IsCut;
+        public float CurrentFaultSeed => _fault.Seed;
+
+        private void RaiseFault(FaultKind kind, float strength, float seconds)
+        {
+            try { FaultRaised?.Invoke(kind, strength, seconds); } catch (Exception ex) { Diag.Error("fault.raise", ex); }
+        }
+
+        internal const int PoseFields = 12;
+
+        /// <summary>Writes the beam as drawn last into the caller's array: position, direction, spot angle, range,
+        /// intensity with every effect applied, r, g, b. False while the flashlight is off.</summary>
+        public bool ReadPose(float[] into)
+        {
+            if (!_poseReady || !_isOn || into == null || into.Length < PoseFields) return false;
+            into[0] = _posePos.x; into[1] = _posePos.y; into[2] = _posePos.z;
+            into[3] = _poseFwd.x; into[4] = _poseFwd.y; into[5] = _poseFwd.z;
+            into[6] = _shownAngle; into[7] = _shownRange; into[8] = _shownIntensity;
+            into[9] = _shownColor.r; into[10] = _shownColor.g; into[11] = _shownColor.b;
+            return true;
         }
 
         /// <summary>Seed of the effect that is running, for a listener that needs to forward it.</summary>

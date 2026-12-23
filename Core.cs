@@ -121,7 +121,7 @@ namespace TightBeam
             using (Profiler.Sample("TightBeam.Frame"))
             {
                 c.EnsureRig();
-                c.Follow();
+                c.Follow(Time.deltaTime);
                 c.Tick(Time.deltaTime);
             }
             using (Profiler.Sample("TightBeam.Remote"))
@@ -131,7 +131,7 @@ namespace TightBeam
             }
 #else
             c.EnsureRig();
-            c.Follow();
+            c.Follow(Time.deltaTime);
             c.Tick(Time.deltaTime);
             // Post our own shape (only when it actually changed), then draw everyone else's. Remote beams run
             // even while our own is off - we are drawing their flashlight, not ours.

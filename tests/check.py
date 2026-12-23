@@ -214,6 +214,89 @@ def main():
         errors = [l for l in out if re.search(r"\[ERROR\]|Exception", l)]
         r.check("tbfx %s logs no error" % fx, not errors, errors[0] if errors else "")
 
+    # What another mod reads, and the electrical faults. Values are shares of the resting intensity.
+    def values(out, word):
+        line = next((l for l in out if "[Debug] " + word in l and "=" in l), None)
+        if not line:
+            return {}, "no %s line" % word
+        body = line.split("[Debug] ", 1)[1]
+        return {k: float(v) for k, v in re.findall(r"(\w+)=(-?[0-9.]+)", body)}, body
+
+    v, d = values(r.cmd("tbpose"), "tbpose")
+    r.check("pose readable while on", v.get("read") == 1 and abs(v.get("dirlen", 0) - 1) < 0.01 and v.get("intensity", 0) > 0, d)
+    v, d = values(r.cmd("tbfault sag 1", wait=3.0), "tbfault sag:")
+    r.check("sag drops the beam and brings it back", bool(v) and v["min"] < 0.35 and v["max"] <= 1.01 and v["last"] > 0.98, d)
+    v, d = values(r.cmd("tbfault surge 1", wait=3.5), "tbfault surge:")
+    r.check("surge flares, flickers and settles", bool(v) and v["max"] > 1.4 and v["min"] < 0.9 and v["last"] > 0.98, d)
+    v, d = values(r.cmd("tbfault cut 2", wait=4.2), "tbfault cut:")
+    r.check("cut goes dark for its time and strikes again", bool(v) and 1.7 < v["dark"] < 2.6 and v["last"] > 0.98 and v["cut"] == 0, d)
+    v, d = values(r.cmd("tbfault cut 0", wait=2.0), "tbfault cut:")
+    r.check("cut without an end stays dark", bool(v) and v["last"] < 0.02 and v["cut"] == 1, d)
+    v, d = values(r.cmd("tbpose"), "tbpose")
+    r.check("pose answers with intensity 0 while cut", v.get("read") == 1 and v.get("intensity") == 0 and v.get("cut") == 1, d)
+    v, d = values(r.cmd("tbfault restrike", wait=2.2), "tbfault restrike:")
+    r.check("restrike ends the cut", bool(v) and v["last"] > 0.98 and v["cut"] == 0, d)
+    # Hitting the device ends a cut without an end. The key press goes through the game's own input system.
+    r.cmd("tbfault cut 0", wait=1.5)
+    presses, last = 0, {}
+    while presses < 6:
+        last, d = values(r.cmd("tbkey", wait=0.7), "tbkey:")
+        presses += 1
+        if not last or last.get("cut") == 0:
+            break
+    r.check("2 to 4 presses of the lamp key bring a cut beam back", last.get("cut") == 0 and 2 <= presses <= 4, "presses=%d %s" % (presses, d))
+    time.sleep(1.0)
+    s, _ = r.status()
+    r.check("hitting never switches the lamp off", s.get("on") == "True", "on=%s" % s.get("on"))
+    v, d = values(r.cmd("tbkey", wait=0.7), "tbkey:")
+    r.check("without a fault the lamp key switches off", v.get("on") == 0, d)
+    v, d = values(r.cmd("tbkey", wait=0.7), "tbkey:")
+    r.check("and on again", v.get("on") == 1, d)
+    r.cmd("tbfault cut 0", wait=1.5)
+    v, d = values(r.cmd("tbkey 7", wait=2.5), "tbkey:")
+    r.check("hammering the key ends the cut and leaves the lamp on", v.get("cut") == 0 and v.get("on") == 1, d)
+    time.sleep(1.0)
+
+    # Another mod that switches the phone through the game's method must reach the phone, not the hit or the item.
+    v, d = values(r.cmd("tbother", wait=1.0), "tbother:")
+    r.check("another mod can still switch the phone lamp", v.get("cutflip") == 1 and v.get("itemsame") == 1, d)
+
+    # The devices.
+    r.cmd("tbitem 0", wait=1.5)
+    lamp = lambda: values(r.cmd("tblamp"), "tblamp:")
+    text = lambda d: re.search(r"source=(\w+)", d).group(1) if "source=" in d else "?"
+    v, d = lamp()
+    r.check("with free hands the phone is held up, with its lens pattern", text(d) == "Phone" and v.get("raised", 0) > 0.95 and v.get("pattern") == 1, d)
+    r.check("the air carries light", v.get("air", 0) >= 1, d)
+    with open(r.log_path(), "r", encoding="utf-8", errors="replace") as handle:
+        broken = [l.strip() for l in handle if "TightBeam" in l and ("does not run" in l or "missing in the effects bundle" in l)]
+    r.check("every beam effect is in the bundle and runs", not broken, broken)
+    r.cmd("give flashlight 1", wait=1.5)
+    r.cmd("tbitem 1", wait=1.5)
+    v, d = lamp()
+    r.check("the Flashlight item takes over", text(d) == "Torch" and v.get("on") == 1 and v.get("raised") == 0 and v.get("power") == 1, d)
+    v, d = values(r.cmd("tbkey", wait=0.9), "tbkey:")
+    v, d = lamp()
+    r.check("the lamp key switches the item off", text(d) == "Torch" and v.get("on") == 0 and v.get("light") == 0, d)
+    r.cmd("tbkey", wait=0.9)
+    v, d = lamp()
+    r.check("and on again with its light", v.get("on") == 1 and v.get("light", 0) > 0, d)
+    r.cmd("tbitem 0", wait=1.5)
+    v, d = lamp()
+    r.check("putting the item away brings the phone back in its own state", text(d) == "Phone" and v.get("on") == 1, d)
+    r.cmd("tbair 1", wait=0.6)
+    thick, d = lamp()
+    r.cmd("tbair 0", wait=0.6)
+    r.check("a mod can thicken the air", thick.get("air", 0) >= v.get("air", 9) + 2.9, d)
+    out = r.cmd("tbnoise 1", wait=6.0)
+    bursts = sum(1 for l in out if "sound crackle" in l)
+    out = r.cmd("tbnoise 0", wait=4.0)
+    r.check("interference crackles and stops", bursts >= 3 and sum(1 for l in out if "sound crackle" in l) <= 1, "%d bursts in 6 s" % bursts)
+
+    v, d = values(r.cmd("tbwire"), "tbwire")
+    r.check("co-op notice carries faults and stays readable for older and newer versions",
+            v.get("full") == 1 and v.get("old") == 1 and v.get("future") == 1 and v.get("chars", 999) <= v.get("limit", 0), d)
+
     # The game's own flashlight light must never be lit while TightBeam runs, not even in the frame the lamp
     # switches on. 10 on/off cycles of 20 frames each, sampled after TightBeam's LateUpdate.
     out = r.cmd("tbflashprobe 10", wait=15.0)
@@ -225,6 +308,8 @@ def main():
     r.cmd("tboff", wait=1.5)
     s, _ = r.status()
     r.check("tboff switches the flashlight off", s.get("on") == "False", "on=%s" % s.get("on"))
+    v, d = values(r.cmd("tbpose"), "tbpose")
+    r.check("pose not readable while off", v.get("read") == 0, d)
     r.check("no contained failures", s.get("failures") == "no contained failures", s.get("failures"))
 
     sys.exit(r.summary())

@@ -23,6 +23,12 @@ namespace TightBeam.Net
         public FxKind Fx;
         public int FxA, FxB, FxC, FxSeed;   // all * 1000
 
+        public int FaultSeq;   // bumped on every new fault
+        public Lighting.FaultKind Fault;
+        public int FaultStrength, FaultSeconds, FaultSeed;   // all * 1000
+
+        public Lighting.LampKind Source;
+
         public float Intensity => I100 / 100f;
         public float Range => R10 / 10f;
         public float Angle => A10 / 10f;
@@ -32,13 +38,17 @@ namespace TightBeam.Net
 
         public bool SameAs(BeamPost o)
             => On == o.On && I100 == o.I100 && R10 == o.R10 && A10 == o.A10 && Rgb24 == o.Rgb24
-               && FxSeq == o.FxSeq;
+               && FxSeq == o.FxSeq && FaultSeq == o.FaultSeq && Source == o.Source;
     }
 
     /// <summary>
     /// The value TightBeam writes into its own Steam lobby member-data key, and reads back from everyone else's.
     ///
     ///   TB1|&lt;on&gt;|&lt;i100&gt;|&lt;r10&gt;|&lt;a10&gt;|&lt;rrggbb&gt;|&lt;fxSeq&gt;|&lt;fxKind&gt;|&lt;a&gt;|&lt;b&gt;|&lt;c&gt;|&lt;seed&gt;
+    ///       |&lt;faultSeq&gt;|&lt;faultKind&gt;|&lt;strength&gt;|&lt;seconds&gt;|&lt;faultSeed&gt;|&lt;source&gt;
+    ///
+    /// The second line came later. Faults have fields of their own instead of new effect kinds because an older
+    /// reader drops the whole value when it meets an effect kind it does not know.
     ///
     /// ASCII and integers only: the wire must not depend on the writer's locale, and the quantisation step doubles
     /// as the change deadband. ADDITIVE-ONLY - readers require at least the fields they need and ignore extra ones,
@@ -61,6 +71,8 @@ namespace TightBeam.Net
         internal const int MaxPayloadChars = 128;
         private const int MinFields = 12;
         private const int MaxFields = 24;
+        private const int FaultFields = 17;
+        private const int SourceField = 17;
 
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -70,7 +82,10 @@ namespace TightBeam.Net
                (p.Rgb24 & 0xFFFFFF).ToString("X6", Inv) + "|" +
                p.FxSeq.ToString(Inv) + "|" + ((int)p.Fx).ToString(Inv) + "|" +
                p.FxA.ToString(Inv) + "|" + p.FxB.ToString(Inv) + "|" + p.FxC.ToString(Inv) + "|" +
-               p.FxSeed.ToString(Inv);
+               p.FxSeed.ToString(Inv) + "|" +
+               p.FaultSeq.ToString(Inv) + "|" + ((int)p.Fault).ToString(Inv) + "|" +
+               p.FaultStrength.ToString(Inv) + "|" + p.FaultSeconds.ToString(Inv) + "|" +
+               p.FaultSeed.ToString(Inv) + "|" + ((int)p.Source).ToString(Inv);
 
         internal static bool TryDecode(string raw, out BeamPost p)
         {
@@ -102,6 +117,20 @@ namespace TightBeam.Net
             p.FxB = ClampFx(p.FxB);
             p.FxC = ClampFx(p.FxC);
             p.FxSeed = Mathf.Clamp(p.FxSeed, 0, 1000 * 1000);
+
+            // A writer without faults, or with a fault kind from a later version, still has a usable beam.
+            if (f.Length >= FaultFields &&
+                TryInt(f[12], out int seq) && TryInt(f[13], out int kind) && TryInt(f[14], out int strength) &&
+                TryInt(f[15], out int seconds) && TryInt(f[16], out int seed))
+            {
+                p.FaultSeq = seq;
+                p.Fault = kind > 0 && kind <= (int)Lighting.FaultKind.Restrike ? (Lighting.FaultKind)kind : Lighting.FaultKind.None;
+                p.FaultStrength = Mathf.Clamp(strength, 0, 1000);
+                p.FaultSeconds = ClampFx(seconds);
+                p.FaultSeed = Mathf.Clamp(seed, 0, 1000 * 1000);
+            }
+            if (f.Length > SourceField && TryInt(f[SourceField], out int source) && source == (int)Lighting.LampKind.Torch)
+                p.Source = Lighting.LampKind.Torch;
             return true;
         }
 
