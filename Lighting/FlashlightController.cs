@@ -77,6 +77,8 @@ namespace TightBeam.Lighting
         private Quaternion _poseRot = Quaternion.identity;
         private float _power;                    // 0..1: a filament glows up and dies down, a phone lamp is on at once
         private float _hits;                     // hits still needed to end the current cut
+        private float _mashUntil;                // a press before this belongs to the hits, not to the switch
+        private const float MashGrace = 0.9f;    // seconds after the last needed hit
         private FaultKind _heardFault;           // the fault whose sound has been played
         private const float PowerUp = 1f / 0.11f, PowerDown = 1f / 0.16f;   // of the torch, per second
         // Held items are drawn small and close to the eye. The beam starts at the same spot of the picture but at real
@@ -331,14 +333,14 @@ namespace TightBeam.Lighting
         }
 
         /// <summary>Whether the lamp key may mean something else than switching the phone lamp right now.</summary>
-        internal bool WantsLampKey => LampSource.Kind == LampKind.Torch || _fault.IsCut;
+        internal bool WantsLampKey => LampSource.Kind == LampKind.Torch || _fault.IsCut || Time.time < _mashUntil;
 
         /// <summary>The player pressed the lamp key. True when that was dealt with here and the game must not switch the
         /// phone lamp.</summary>
         internal bool LampKeyPressed()
         {
             LampSource.Refresh();
-            if (LampSource.On && _fault.IsCut && TightBeamPreferences.HitToFix) { Hit(); return true; }
+            if (LampSource.On && (_fault.IsCut || Time.time < _mashUntil) && TightBeamPreferences.HitToFix) { Hit(); return true; }
             if (LampSource.Kind != LampKind.Torch) return false;
             LampSource.ToggleTorch();
             Audio.LampSounds.TorchSwitch(!_isOn);
@@ -347,15 +349,16 @@ namespace TightBeam.Lighting
         }
 
         /// <summary>Slap the device while the beam is cut: it jumps, flashes for a moment, and after a few hits the beam
-        /// catches again.</summary>
+        /// catches again. Hits right after that only shake it: whoever is hammering the key must not switch it off.</summary>
         internal void Hit()
         {
             float side = UnityEngine.Random.value < 0.5f ? -1f : 1f;
             _motion.Kick(new Vector3(UnityEngine.Random.Range(170f, 260f), side * UnityEngine.Random.Range(60f, 150f), side * UnityEngine.Random.Range(120f, 220f)),
                          new Vector3(side * 0.35f, UnityEngine.Random.Range(-0.75f, -0.45f), 0.25f));
             Audio.LampSounds.Hit(UnityEngine.Random.value);
+            if (!_fault.IsCut) return;
             _hits--;
-            if (_hits <= 0f) { Restrike(); return; }
+            if (_hits <= 0f) { _mashUntil = Time.time + MashGrace; Restrike(); return; }
             _fault.Flash(UnityEngine.Random.Range(0.25f, 0.6f));
             Audio.LampSounds.Crackle(0.5f);
         }

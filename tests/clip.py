@@ -26,7 +26,7 @@ TAKES = [
      [(1.0, "tbkey"), (2.6, "tbwalk 0 18 2.2"), (5.4, "tbfocus 0"), (6.8, "tbfocus 0.9"), (8.2, "tbfocus 0.35"), (9.2, "tbwalk 2.4 30 4")]),
     ("fault", 13,
      ["!time 2330", "tbitem 0", "tbon", "tbair 0.6", "tbfocus 0.35", AT + "240"],
-     [(1.0, "tbnoise 0.8"), (3.6, "tbnoise 0"), (4.2, "tbfault cut 0"), (6.4, "tbkey"), (7.5, "tbkey"), (8.6, "tbkey"), (9.7, "tbkey")]),
+     [(1.0, "tbnoise 0.8"), (3.6, "tbnoise 0"), (4.2, "tbfault cut 0"), (6.4, "tbkey cut"), (7.5, "tbkey cut"), (8.6, "tbkey cut"), (9.7, "tbkey cut")]),
     ("torch", 13,
      ["!time 2330", "tbnoise 0", "give flashlight 1", "tbitem 1", "tbon", "tbair 0.3", "tbfocus 0.35", AT + "240", "tboff"],
      [(1.0, "tbkey"), (2.6, "tbwalk 0 -18 2"), (5.0, "tbfocus 0"), (6.4, "tbfocus 0.5"), (7.4, "tbwalk 2.4 25 3.4"), (11.4, "tbkey")]),

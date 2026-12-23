@@ -33,7 +33,7 @@ namespace TightBeam.DevTools
             new[] { "tbfault", "run an electrical fault: sag [strength], surge [strength], cut [seconds, 0 = until restrike], restrike", "tbfault cut 2" },
             new[] { "tbpose", "log what another mod reads from the beam: position, direction, angle, range, shown intensity, colour, cut state", "tbpose" },
             new[] { "tblamp", "log the device in use, the held phone, the air and the current cut", "tblamp" },
-            new[] { "tbkey", "press the game's flashlight key through its input system", "tbkey" },
+            new[] { "tbkey", "press the game's flashlight key through its input system: a number of quick presses, or 'cut' to press only while the beam is cut", "tbkey 7" },
             new[] { "tbother", "switch the phone lamp the way another mod does, during a cut, and check that it switched", "tbother" },
             new[] { "tbwalk", "walk and turn evenly, for filming: metres per second, degrees per second, seconds", "tbwalk 2 15 4" },
             new[] { "tbitem", "take the Flashlight item from the hotbar into the hand, or put everything away with 0", "tbitem 1" },
@@ -130,7 +130,8 @@ namespace TightBeam.DevTools
                     Core.Log.Msg("[Debug] tblamp: " + c.LampReport());
                     break;
                 case "tbkey":
-                    MelonLoader.MelonCoroutines.Start(PressLampKey(c));
+                    if (parts.Length > 1 && parts[1] == "cut" && !c.IsCut) { Core.Log.Msg("[Debug] tbkey: not cut, no press"); break; }
+                    MelonLoader.MelonCoroutines.Start(PressLampKey(c, Mathf.Max(1, (int)Arg(parts, 1, 1f))));
                     break;
                 case "tbother":
                 {
@@ -583,7 +584,7 @@ namespace TightBeam.DevTools
             Core.Log.Msg($"[Debug] tbwalk: moved {Vector3.Distance(from, player.transform.position):0.0} m, yaw now {player.transform.eulerAngles.y:0}");
         }
 
-        private static System.Collections.IEnumerator PressLampKey(FlashlightController c)
+        private static System.Collections.IEnumerator PressLampKey(FlashlightController c, int presses)
         {
             bool before = c.IsOn;
             // An unfocused game has its keyboard switched off and drops the event.
@@ -593,13 +594,18 @@ namespace TightBeam.DevTools
                 UnityEngine.InputSystem.InputSystem.EnableDevice(keyboard);
                 Core.Log.Msg("[Debug] tbkey: keyboard was off, switched on");
             }
-            if (!QueueLampKey(1f)) yield break;
             bool seen = false;
             var action = Il2CppScheduleOne.DevUtilities.PlayerSingleton<Il2CppScheduleOne.UI.Phone.Phone>.Instance._toggleFlashlightInputAction.action;
-            for (int i = 0; i < 3; i++) { yield return null; seen |= action.WasPressedThisFrame(); }
-            QueueLampKey(0f);
-            yield return null;
-            yield return null;
+            for (int n = 0; n < presses; n++)
+            {
+                float next = Time.unscaledTime + 0.15f;
+                if (!QueueLampKey(1f)) yield break;
+                for (int i = 0; i < 3; i++) { yield return null; seen |= action.WasPressedThisFrame(); }
+                QueueLampKey(0f);
+                yield return null;
+                yield return null;
+                while (n + 1 < presses && Time.unscaledTime < next) yield return null;
+            }
             if (!seen) Core.Log.Error($"[Debug] tbkey: the press did not reach the action (focused={Application.isFocused} keyboard={keyboard?.enabled} action={action.enabled})");
             Core.Log.Msg($"[Debug] tbkey: before={(before ? 1 : 0)} " + c.LampReport());
         }

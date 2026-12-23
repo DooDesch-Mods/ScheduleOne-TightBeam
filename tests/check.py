@@ -252,6 +252,10 @@ def main():
     r.check("without a fault the lamp key switches off", v.get("on") == 0, d)
     v, d = values(r.cmd("tbkey", wait=0.7), "tbkey:")
     r.check("and on again", v.get("on") == 1, d)
+    r.cmd("tbfault cut 0", wait=1.5)
+    v, d = values(r.cmd("tbkey 7", wait=2.5), "tbkey:")
+    r.check("hammering the key ends the cut and leaves the lamp on", v.get("cut") == 0 and v.get("on") == 1, d)
+    time.sleep(1.0)
 
     # Another mod that switches the phone through the game's method must reach the phone, not the hit or the item.
     v, d = values(r.cmd("tbother", wait=1.0), "tbother:")
