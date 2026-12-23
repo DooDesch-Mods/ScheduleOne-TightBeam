@@ -3,8 +3,31 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Rendering;
 using UnityEngine;
+using UnityEngine.Rendering;
+
+// The packages strip every variant this project's own pipeline asset does not use, here all of them. The game picks the
+// variants, so all are kept.
+class RememberVariants : IPreprocessShaders
+{
+    public static ShaderCompilerData[] All;
+    public int callbackOrder => int.MinValue;
+    public void OnProcessShader(Shader shader, ShaderSnippetData snippet, IList<ShaderCompilerData> data) => All = data.ToArray();
+}
+
+class KeepVariants : IPreprocessShaders
+{
+    public static int Kept;
+    public int callbackOrder => int.MaxValue;
+    public void OnProcessShader(Shader shader, ShaderSnippetData snippet, IList<ShaderCompilerData> data)
+    {
+        data.Clear();
+        foreach (var variant in RememberVariants.All) data.Add(variant);
+        Kept += data.Count;
+    }
+}
 
 /// <summary>Packs the beam shaders, the lens textures and the two meshes into the bundle the mod embeds.</summary>
 public static class BuildBeam
@@ -54,8 +77,14 @@ public static class BuildBeam
                 if (messages.Any(m => m.severity == ShaderCompilerMessageSeverity.Error)) throw new Exception(file + " does not compile");
             }
             var build = new AssetBundleBuild { assetBundleName = "tightbeamfx", assetNames = files };
-            if (!BuildPipeline.BuildAssetBundles("Output", new[] { build }, BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.StrictMode, BuildTarget.StandaloneWindows64))
+            if (!BuildPipeline.BuildAssetBundles("Output", new[] { build }, BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.StrictMode | BuildAssetBundleOptions.ForceRebuildAssetBundle, BuildTarget.StandaloneWindows64))
                 throw new Exception("bundle build failed");
+            var packed = AssetBundle.LoadFromFile("Output/tightbeamfx");
+            foreach (var sound in sounds)
+                if (packed.LoadAsset<AudioClip>(sound) == null) throw new Exception(sound + " is not in the bundle");
+            packed.Unload(true);
+            if (KeepVariants.Kept == 0) throw new Exception("no shader variant was compiled");
+            report.Add(KeepVariants.Kept + " shader variants, " + sounds.Length + " sounds");
             Directory.CreateDirectory("../../Assets/Bundles");
             File.Copy("Output/tightbeamfx", "../../Assets/Bundles/tightbeamfx", true);
             report.Add($"OK {new FileInfo("Output/tightbeamfx").Length / 1024} KB");

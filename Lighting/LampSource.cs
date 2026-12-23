@@ -25,9 +25,6 @@ namespace TightBeam.Lighting
         /// <summary>Where the item's light sits, or null.</summary>
         internal static Transform TorchLamp { get; private set; }
 
-        /// <summary>True while our own code switches the phone, so the lamp key patch lets the call through.</summary>
-        internal static bool Direct { get; private set; }
-
         private static bool _torchOn = true;
         private static IntPtr _seen;
         private static ToggleableLight _lens;
@@ -113,9 +110,7 @@ namespace TightBeam.Lighting
 
         private static void FlipPhone()
         {
-            Direct = true;
-            try { PlayerSingleton<Phone>.Instance.ToggleFlashlight(); }
-            finally { Direct = false; }
+            PlayerSingleton<Phone>.Instance.ToggleFlashlight();
         }
     }
 }

@@ -330,6 +330,9 @@ namespace TightBeam.Lighting
             }
         }
 
+        /// <summary>Whether the lamp key may mean something else than switching the phone lamp right now.</summary>
+        internal bool WantsLampKey => LampSource.Kind == LampKind.Torch || _fault.IsCut;
+
         /// <summary>The player pressed the lamp key. True when that was dealt with here and the game must not switch the
         /// phone lamp.</summary>
         internal bool LampKeyPressed()

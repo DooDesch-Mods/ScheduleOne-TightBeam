@@ -49,9 +49,9 @@ namespace TightBeam.Lighting
     internal sealed class BeamAir
     {
 #if DEBUG
-        internal static float Density = 0.0024f, DustLight = 0.30f, DustSize = 0.0021f, Structure = 0.55f, Forward = 1.6f, LensGap = 0.9f;
+        internal static float Density = 0.005f, DustLight = 0.30f, DustSize = 0.0021f, Structure = 0.55f, Forward = 1.6f, LensGap = 0.15f;
 #else
-        private const float Density = 0.0024f, DustLight = 0.30f, DustSize = 0.0021f, Structure = 0.55f, Forward = 1.6f, LensGap = 0.9f;
+        private const float Density = 0.005f, DustLight = 0.30f, DustSize = 0.0021f, Structure = 0.55f, Forward = 1.6f, LensGap = 0.15f;
 #endif
         private const float DustBox = 5f, DustDrift = 0.12f;
 

@@ -35,6 +35,7 @@ namespace TightBeam.DevTools
             new[] { "tblamp", "log the device in use, the held phone, the air and the current cut", "tblamp" },
             new[] { "tbkey", "press the game's flashlight key through its input system", "tbkey" },
             new[] { "tbother", "switch the phone lamp the way another mod does, during a cut, and check that it switched", "tbother" },
+            new[] { "tbwalk", "walk and turn evenly, for filming: metres per second, degrees per second, seconds", "tbwalk 2 15 4" },
             new[] { "tbitem", "take the Flashlight item from the hotbar into the hand, or put everything away with 0", "tbitem 1" },
             new[] { "tbair", "thicken the air as another mod would, 0-1", "tbair 1" },
             new[] { "tbnoise", "disturb the beam as another mod would, 0-1", "tbnoise 0.6" },
@@ -145,6 +146,9 @@ namespace TightBeam.DevTools
                     Core.Log.Msg($"[Debug] tbother: cutflip={(flipped ? 1 : 0)} back={(phone.FlashlightOn == was ? 1 : 0)} itemsame={(same ? 1 : 0)}");
                     break;
                 }
+                case "tbwalk":
+                    MelonLoader.MelonCoroutines.Start(Walk(Arg(parts, 1, 2f), Arg(parts, 2, 0f), Arg(parts, 3, 3f)));
+                    break;
                 case "tbitem":
                     TakeItem(parts.Length < 2 || parts[1] != "0");
                     break;
@@ -563,15 +567,40 @@ namespace TightBeam.DevTools
             Core.Log.Msg($"[Debug] tbtune: {what}={v:0.0000}");
         }
 
+        private static System.Collections.IEnumerator Walk(float speed, float turn, float seconds)
+        {
+            var player = Il2CppScheduleOne.PlayerScripts.Player.Local;
+            var body = Il2CppScheduleOne.DevUtilities.PlayerSingleton<Il2CppScheduleOne.PlayerScripts.PlayerMovement>.Instance.Controller;
+            Vector3 from = player.transform.position;
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                // Eased at both ends, like a person starting and stopping.
+                float ease = Mathf.SmoothStep(0f, 1f, Mathf.Min(t, seconds - t) / 0.4f);
+                player.transform.Rotate(0f, turn * ease * Time.deltaTime, 0f);
+                if (speed != 0f) body.Move(player.transform.forward * (speed * ease * Time.deltaTime));
+                yield return null;
+            }
+            Core.Log.Msg($"[Debug] tbwalk: moved {Vector3.Distance(from, player.transform.position):0.0} m, yaw now {player.transform.eulerAngles.y:0}");
+        }
+
         private static System.Collections.IEnumerator PressLampKey(FlashlightController c)
         {
             bool before = c.IsOn;
+            // An unfocused game has its keyboard switched off and drops the event.
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard != null && !keyboard.enabled)
+            {
+                UnityEngine.InputSystem.InputSystem.EnableDevice(keyboard);
+                Core.Log.Msg("[Debug] tbkey: keyboard was off, switched on");
+            }
             if (!QueueLampKey(1f)) yield break;
-            yield return null;
-            yield return null;
+            bool seen = false;
+            var action = Il2CppScheduleOne.DevUtilities.PlayerSingleton<Il2CppScheduleOne.UI.Phone.Phone>.Instance._toggleFlashlightInputAction.action;
+            for (int i = 0; i < 3; i++) { yield return null; seen |= action.WasPressedThisFrame(); }
             QueueLampKey(0f);
             yield return null;
             yield return null;
+            if (!seen) Core.Log.Error($"[Debug] tbkey: the press did not reach the action (focused={Application.isFocused} keyboard={keyboard?.enabled} action={action.enabled})");
             Core.Log.Msg($"[Debug] tbkey: before={(before ? 1 : 0)} " + c.LampReport());
         }
 
