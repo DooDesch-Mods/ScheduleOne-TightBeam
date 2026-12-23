@@ -1,10 +1,9 @@
-# TightBeam - A Proper Flashlight for Schedule I
+# TightBeam - Flashlight Overhaul for Schedule I
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/tightbeam](https://support.doodesch.de/tightbeam).
 
-> **A proper flashlight.** It upgrades the game's own flashlight - toggle it with your flashlight key, then
-> hold **ALT + mouse wheel** to dial the beam from a wide near-flood to a tight, far-reaching throw. No
-> map-wide floodlight, no blinding glare - just a light that feels like a flashlight.
+> **A flashlight you hold in your hand.** Your phone or the Flashlight item, with a beam you can see in the air. Hold
+> **ALT + mouse wheel** to go from a wide flood to a tight, far throw. Works in co-op.
 
 ![Version](https://img.shields.io/badge/version-2.2.1-blue)
 ![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
@@ -17,38 +16,28 @@
 
 ## Features
 
-- **A beam you can aim and shape.** Hold **ALT + mouse wheel** to slide a single Focus axis: wide end =
-  a short, broad flood; narrow end = a tight cone that throws far. Range and cone angle both follow it.
-- **Step-by-step focus.** Every wheel notch moves the focus by one step, however fast you scroll,
-  easing in smoothly instead of popping.
-- **Fixed, sane brightness.** Held within a hard floor and ceiling, so nothing blinds the screen. Brightness
-  is not a player control; mods can drive it via the API for effects.
-- **Shadows and a cool-white tint by default**, both configurable, so the beam is blocked by walls and
-  reads against the game's warm lighting.
-- **In perfect sync with the game.** It drives off the game's own flashlight state, so on/off never falls
-  out of step - your flashlight key toggles it, and it swaps the vanilla point light for its own clean cone.
-- **Works in co-op.** Everyone else's flashlight becomes a TightBeam cone too, aimed where they are
-  looking rather than sitting on their chest, with their own focus, brightness and colour. Players who
-  join late see the lights that are already on - the base game never tells them about those. Capped,
-  distance-culled and shadow-free by default, and players without the mod still get a cone instead of
-  the vanilla dot.
-- **Light-touch and update-resilient.** A spotlight that follows your camera - no gameplay rewired and
-  nothing written to the game's own state; a tiny guard keeps ALT+scroll from cycling your hotbar.
-- **Cross-mod API.** Other mods can drive the beam (dim, flicker, blink, override) through a drop-in
-  shim that is a safe no-op when TightBeam is absent. Full reference on the
-  [Modder API wiki](https://github.com/DooDesch-Mods/ScheduleOne-TightBeam/wiki/Modder-API).
+- **Two flashlights.** The phone is up in your hand and gives a cool, even light. The Flashlight item from the hardware
+  stores is warmer, with a hot centre and lens rings. Both are equally strong.
+- **Wide or far.** Hold **ALT** and scroll: a broad flood for the room, a tight spot for the end of the street.
+- **A beam you can see.** Light and dust hang in the air, thicker in rain and fog.
+- **It moves with your hand.** The beam trails your view a little and bobs while you walk.
+- **Real sounds.** A click for the switch, a crackle when something is wrong.
+- **It can break, but never by itself.** Some mods can kill the light. Press your flashlight key to hit it until it works
+  again. There is no battery.
+- **Works in co-op.** Your friends' beams point where they look, even if they don't have the mod.
+- **No glare.** It never lights up the whole map, and walls block it.
+- **For modders:** dim, flicker, cut or override the light through the
+  [Modder API](https://docs.doodesch.de/mods/tightbeam/guides/modder-api/).
 
 ## Controls
 
-- Flashlight key (your game bind) - toggle on/off
-- `ALT` + mouse wheel - focus (wide near-flood to tight far-throw)
-
-On/off uses your game's own flashlight key; the focus modifier is rebindable in the config.
+- Your flashlight key: light on and off. With the Flashlight item in your hand, it switches that one.
+- `ALT` + mouse wheel: wide or narrow. The key can be changed in the settings.
 
 ## Screenshots
 
-![Vanilla vs TightBeam](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/vanilla-vs-tightbeam.jpg)
-![Wide vs narrow](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/wide-vs-narrow.jpg)
+![The game's light next to TightBeam](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/vanilla-vs-tightbeam.jpg)
+![Phone and Flashlight item](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-TightBeam/main/docs/img/phone-or-flashlight.jpg)
 
 ## Requirements
 
@@ -56,10 +45,9 @@ On/off uses your game's own flashlight key; the focus modifier is rebindable in 
 
 ## Settings
 
-`Enabled`, `FocusModifierKey` (LeftAlt), `DefaultFocus` (0.5), `DefaultIntensity` (7),
-`MinIntensity`/`MaxIntensity` (1/20), `RangeWide`/`RangeNarrow` (8/34), `AngleWide`/`AngleNarrow` (66/16),
-`ColorHex` (#E6F2FF), `CastShadows`, plus fine focus-feel tuning. In `UserData/MelonPreferences.cfg`
-under `[TightBeam]`.
+In `UserData/MelonPreferences.cfg` under `[TightBeam]`. Every effect has its own switch: `PhoneInHand`, `TorchItem`,
+`LensPattern`, `BeamSway`, `AirQuality` (0 = off), `Dust`, `Sounds`, `HitToFix`. Colour, brightness, range and angle are
+there too, and `CastShadows` for slower PCs.
 
 ## Community
 

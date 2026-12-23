@@ -2,7 +2,7 @@
   "name": "TightBeam",
   "version_number": "2.1.0",
   "website_url": "https://github.com/DooDesch-Mods/ScheduleOne-TightBeam",
-  "description": "A proper handheld flashlight - dial the beam from a wide near-flood to a tight far-throw.",
+  "description": "Flashlight overhaul: hold your phone up or use the Flashlight item, see the beam in the air, and scroll from a wide flood to a far throw. Works in co-op.",
   "dependencies": ["LavaGang-MelonLoader-0.7.3"],
   "contributors": ["DooDesch"]
 }
