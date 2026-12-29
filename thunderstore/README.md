@@ -2,6 +2,8 @@
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/tightbeam](https://support.doodesch.de/tightbeam).
 
+> 🕕 **Updates on Thunderstore:** To avoid flooding Thunderstore with small releases, I upload there at most once a day, so it can be a bit behind. If you want the newest version right away, get it from [Nexus Mods](https://www.nexusmods.com/schedule1/mods/2255) or [GitHub](https://github.com/DooDesch-Mods/ScheduleOne-TightBeam/releases/latest).
+
 > **A flashlight you hold in your hand.** Your phone or the Flashlight item, with a beam you can see in the air. Hold
 > **ALT + mouse wheel** to go from a wide flood to a tight, far throw. Works in co-op.
 

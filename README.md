@@ -4,6 +4,8 @@
 
 **Download:** [Nexus Mods](https://www.nexusmods.com/schedule1/mods/2255) · [Thunderstore](https://thunderstore.io/c/schedule-i/p/DooDesch/TightBeam/) · [GitHub Releases](https://github.com/DooDesch-Mods/ScheduleOne-TightBeam/releases)
 
+> 🕕 **Updates on Thunderstore:** To avoid flooding Thunderstore with small releases, I upload there at most once a day, so it can be a bit behind. If you want the newest version right away, get it from [Nexus Mods](https://www.nexusmods.com/schedule1/mods/2255) or [GitHub](https://github.com/DooDesch-Mods/ScheduleOne-TightBeam/releases/latest).
+
 > A flashlight you hold in your hand: your phone or the Flashlight item, with a beam you can see in the air. Toggle it with
 > your flashlight key, then hold **ALT + mouse wheel** to go from a wide flood to a tight, far throw. No map-wide
 > floodlight, no blinding glare.
